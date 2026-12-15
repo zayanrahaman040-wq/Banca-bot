@@ -11,13 +11,14 @@ intents = discord.Intents.default()
 intents.message_content = True
 intents.members = True
 intents.guilds = True
+intents.dm_messages = True
 
 bot = commands.Bot(command_prefix="!", intents=intents)
 
-banche = {}  # user_id -> {nome, cognome, soldi, carta, cvv, scadenza}
-richieste = {}  # user_id -> {nome, cognome, perche, firma}
+banche = {}
+richieste = {}
 
-# ========== FORM / MODAL CREA CARTA ==========
+# ========== FORM CREA CARTA ==========
 class CreaCartaModal(discord.ui.Modal, title="💳 Crea la tua Banca-Carta"):
     nome_rp = discord.ui.TextInput(label="Nome RP", placeholder="Es: Marco", required=True, max_length=20)
     cognome_rp = discord.ui.TextInput(label="Cognome RP", placeholder="Es: Rossi", required=True, max_length=20)
@@ -33,7 +34,6 @@ class CreaCartaModal(discord.ui.Modal, title="💳 Crea la tua Banca-Carta"):
             "firma": self.firma.value
         }
 
-        # LOG EMBED PER LO STAFF
         embed_log = discord.Embed(
             title="📩 Nuova Richiesta Carta Banca",
             description=f"Nuova richiesta da {interaction.user.mention}",
@@ -50,15 +50,14 @@ class CreaCartaModal(discord.ui.Modal, title="💳 Crea la tua Banca-Carta"):
         if canale:
             await canale.send(embed=embed_log, view=StaffView(user_id))
 
-        # DM DI CONFERMA ALL'UTENTE
+        await interaction.response.send_message("✅ Richiesta inviata allo staff! Aspetta che ti accettano o rifiutano.", ephemeral=True)
+
         try:
-            await interaction.user.send("✅ **Hai inviato la richiesta carta!**\nAspetta che lo staff ti accetta o rifiuta, ti arriva tutto in DM qui. 📩")
+            await interaction.user.send("✅ **Hai inviato la richiesta carta!**\nAspetta che lo staff ti accetta o ti rifiuta, ti arriva tutto in DM! 📩")
         except:
             pass
 
-        await interaction.response.send_message("✅ Richiesta inviata allo staff! Ti ho mandato anche un DM di conferma. 📩", ephemeral=True)
-
-# ========== BOTTONI STAFF ACCETTA / RIFIUTA ==========
+# ========== BOTTONI STAFF ==========
 class StaffView(discord.ui.View):
     def __init__(self, user_id):
         super().__init__(timeout=None)
@@ -72,9 +71,8 @@ class StaffView(discord.ui.View):
             await interaction.response.send_message("Richiesta scaduta", ephemeral=True)
             return
 
-        # GENERA CARTA FINTA RP
         carta = "-".join([str(random.randint(1000, 9999)) for _ in range(5)])
-        cvv = str(random.randint(1000000000, 9999999999))  # 10 cifre
+        cvv = str(random.randint(1000000000, 9999999999))
         scadenza = f"{random.randint(1,12):02d}/{random.randint(28,32)}"
 
         banche[user_id] = {
@@ -104,7 +102,8 @@ class StaffView(discord.ui.View):
         user_id = self.user_id
         utente = await bot.fetch_user(user_id)
         try:
-            await utente.send("❌ **La tua richiesta carta Emilia RP è stata rifiutata dallo staff.**\nPuoi riprovare più tardi.")
+            embed_dm = discord.Embed(title="❌ RICHIESTA RIFIUTATA", description="La tua richiesta carta Emilia RP è stata rifiutata dallo staff.\nPuoi riprovare più tardi.", color=discord.Color.red())
+            await utente.send(embed=embed_dm)
         except:
             pass
         await interaction.response.edit_message(content=f"❌ Rifiutata carta per <@{user_id}> da {interaction.user.mention}", embed=None, view=None)
@@ -129,13 +128,17 @@ class BancaSelect(discord.ui.Select):
             if not banca:
                 await interaction.response.send_message("❌ Non hai ancora una carta! Prima crea la tua banca-carta.", ephemeral=True)
                 return
-            await interaction.response.send_message(f"💰 **Il tuo conto:**\nNome: {banca['nome']} {banca['cognome']}\nSoldi: **{banca['soldi']}€**\nCarta: `{banca['carta']}`", ephemeral=True)
+            embed = discord.Embed(title="💰 Il tuo Conto Bancario", color=discord.Color.gold())
+            embed.add_field(name="👤 Nome", value=f"{banca['nome']} {banca['cognome']}", inline=False)
+            embed.add_field(name="💰 Soldi", value=f"**{banca['soldi']}€**", inline=False)
+            embed.add_field(name="💳 Carta", value=f"`{banca['carta']}`", inline=False)
+            await interaction.response.send_message(embed=embed, ephemeral=True)
 
         elif self.values[0] == "trasferisci":
             if not banca:
                 await interaction.response.send_message("❌ Prima crea la carta!", ephemeral=True)
                 return
-            await interaction.response.send_message("💸 Per mettere soldi nella tua banca, chiedi allo staff di usare `/trasferisci-soldi`.\nLo staff ti metterà i soldi e ti arriva un DM.", ephemeral=True)
+            await interaction.response.send_message("💸 Per mettere soldi nella tua banca, chiedi allo staff di usare `/trasferisci-soldi`.\nTi arriverà tutto in DM!", ephemeral=True)
 
         elif self.values[0] == "crea":
             if banca:
@@ -148,7 +151,6 @@ class BancaView(discord.ui.View):
         super().__init__(timeout=None)
         self.add_item(BancaSelect())
 
-# ========== BOT PRONTO ==========
 @bot.event
 async def on_ready():
     print(f"Bot online: {bot.user}")
@@ -159,9 +161,8 @@ async def on_ready():
         print("Comandi sincronizzati!")
     except Exception as e:
         print(f"Errore sync: {e}")
-        print("Il bot non è nel server o mancano i permessi!")
 
-# ========== COMANDO /pannello-banca ==========
+# ========== PANNELLO NEL CANALE ==========
 @bot.tree.command(name="pannello-banca", description="Apri il pannello della banca Emilia RP")
 async def pannello_banca(interaction: discord.Interaction):
     embed = discord.Embed(
@@ -177,16 +178,10 @@ async def pannello_banca(interaction: discord.Interaction):
         color=discord.Color.gold()
     )
     embed.set_footer(text="Emilia RP • Banca Ufficiale • Carta RP non reale")
+    # NEL CANALE, TUTTI LO VEDONO, NON IN DM
+    await interaction.response.send_message(embed=embed, view=BancaView())
 
-    # PROVA A MANDARE IN DM
-    try:
-        await interaction.user.send(embed=embed, view=BancaView())
-        await interaction.response.send_message("✅ Controlla i tuoi **DM**! Ti ho mandato il pannello della banca! 📩", ephemeral=True)
-    except:
-        # Se ha i DM chiusi
-        await interaction.response.send_message("⚠️ Hai i DM chiusi! Apri i DM e riprova, oppure uso questo:", embed=embed, view=BancaView(), ephemeral=True)
-
-# ========== COMANDO STAFF /trasferisci-soldi ==========
+# ========== COMANDO STAFF ==========
 @bot.tree.command(name="trasferisci-soldi", description="[SOLO STAFF] Dai soldi a un utente")
 async def trasferisci_soldi(interaction: discord.Interaction, utente: discord.User, soldi: int):
     if not interaction.user.guild_permissions.administrator:
@@ -195,15 +190,12 @@ async def trasferisci_soldi(interaction: discord.Interaction, utente: discord.Us
     if utente.id not in banche:
         await interaction.response.send_message("❌ Questo utente non ha la carta! Deve prima crearla.", ephemeral=True)
         return
-
     banche[utente.id]["soldi"] += soldi
-
-    # DM ALL'UTENTE
     try:
-        await utente.send(f"🏦 **EMILIA RP BANCA**\nLo staff ti ha dato **{soldi}€**\nOra nel tuo conto hai: **{banche[utente.id]['soldi']}€**")
+        embed_dm = discord.Embed(title="🏦 EMILIA RP BANCA", description=f"Lo staff ti ha dato **{soldi}€**\nOra nel tuo conto hai: **{banche[utente.id]['soldi']}€**", color=discord.Color.green())
+        await utente.send(embed=embed_dm)
     except:
         pass
-
     await interaction.response.send_message(f"✅ Hai dato {soldi}€ a {utente.mention} - Ora ha {banche[utente.id]['soldi']}€", ephemeral=True)
 
 bot.run(TOKEN)
