@@ -4,7 +4,6 @@ import os
 import random
 
 TOKEN = os.getenv("DISCORD_TOKEN")
-GUILD_ID = int(os.getenv("GUILD_ID", "1582388669204009013"))
 CANALE_STAFF_ID = int(os.getenv("CANALE_STAFF", "1582391033973448714"))
 
 # ===== ID RUOLI PANNELLO - COMANDO 2 =====
@@ -314,10 +313,8 @@ class PannelloView(discord.ui.View):
 async def on_ready():
     print(f"Bot online: {bot.user}")
     try:
-        guild = discord.Object(id=GUILD_ID)
-        bot.tree.copy_global_to(guild=guild)
-        await bot.tree.sync(guild=guild)
-        print("Comandi sincronizzati!")
+        synced = await bot.tree.sync()
+        print(f"Comandi sincronizzati: {len(synced)}")
     except Exception as e:
         print(f"Errore sync: {e}")
 
