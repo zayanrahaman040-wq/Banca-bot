@@ -382,4 +382,98 @@ async def trasferisci_soldi(interaction: discord.Interaction, utente: discord.Us
         pass
     await interaction.response.send_message(f"✅ Hai dato {soldi}€ a {utente.mention} - Ora ha {banche[utente.id]['soldi']}€", ephemeral=True)
 
+# =====================
+# JOIN ASSISTENZA
+# =====================
+# ID fissi da te
+VOCALE_ASSISTENZA_ID = 1578811831684956221
+CANALE_LOG_ID = 1584153574475301026
+RUOLO_STAFF_ID = 1577039179479523340
+
+# Per non spammare lo stesso utente
+utenti_avvisati = set()
+
+@bot.tree.command(name="join", description="Bot entra in vocale assistenza e resta in attesa")
+async def join(interaction: discord.Interaction):
+    if not is_admin(interaction):
+        return await interaction.response.send_message("Non puoi usare questo comando!", ephemeral=True)
+
+    guild = interaction.guild
+    canale_vocale = guild.get_channel(VOCALE_ASSISTENZA_ID)
+    canale_log = guild.get_channel(CANALE_LOG_ID)
+
+    if not canale_vocale:
+        return await interaction.response.send_message("Canale vocale non trovato!", ephemeral=True)
+
+    # --- BOT ENTRA MUTO E SILENZIATO ---
+    try:
+        if interaction.guild.voice_client:
+            await interaction.guild.voice_client.disconnect()
+
+        await canale_vocale.connect(self_deaf=True, self_mute=True)
+    except Exception as e:
+        return await interaction.response.send_message(f"Errore a entrare: {e}", ephemeral=True)
+
+    # --- EMBED PROFESSIONALE ---
+    embed = discord.Embed(
+        title="🎧 ***ASSISTENZA ATTIVA - EMILIA RP*** 🎧",
+        description="> **Il bot è entrato in vocale assistenza**\n> *Resterà in attesa per ore.*\n>\n> ***Se un utente entra in vocale, verrà avvisato lo staff.***",
+        color=0x00FF00
+    )
+    embed.add_field(name="• **Canale Vocale:**", value=f"{canale_vocale.mention}", inline=False)
+    embed.add_field(name="• **Stato Bot:**", value="***Muto 🔇 + Silenziato 🎧***", inline=False)
+    embed.add_field(name="• **Staff:**", value=f"<@&{RUOLO_STAFF_ID}>", inline=False)
+    embed.add_field(name="• **Regola:**", value="*Non entrare a caso. Solo se hai bisogno di assistenza.*", inline=False)
+    embed.set_footer(text="Emilia RP • Assistenza • Reagite ✅ se avete letto")
+    if guild.icon:
+        embed.set_thumbnail(url=guild.icon.url)
+
+    await interaction.response.send_message("Bot in vocale assistenza! ✅", ephemeral=True)
+    if canale_log:
+        await canale_log.send(embed=embed)
+
+# =====================
+# QUANDO ENTRA QUALCUNO IN VOCALE
+# =====================
+@bot.event
+async def on_voice_state_update(member, before, after):
+    # Se è il bot, ignora
+    if member.bot:
+        return
+
+    # Se è entrato proprio nel canale assistenza
+    if after.channel and after.channel.id == VOCALE_ASSISTENZA_ID:
+        # Se prima non c'era, è appena entrato
+        if before.channel is None or before.channel.id != VOCALE_ASSISTENZA_ID:
+            canale_log = member.guild.get_channel(CANALE_LOG_ID)
+            if not canale_log:
+                return
+
+            # Evita doppio ping se rientra subito
+            if member.id in utenti_avvisati:
+                return
+            utenti_avvisati.add(member.id)
+
+            embed = discord.Embed(
+                title="🆘 ***ATTESA ASSISTENZA - EMILIA RP*** 🆘",
+                description="> **Un utente è in attesa in vocale!**\n>\n> ***Staff, intervenite il prima possibile.***",
+                color=0xFF0000
+            )
+            embed.add_field(name="• **Utente in attesa:**", value=f"{member.mention}", inline=False)
+            embed.add_field(name="• **Canale:**", value=f"<#{VOCALE_ASSISTENZA_ID}>", inline=False)
+            embed.add_field(name="• **Staff:**", value=f"<@&{RUOLO_STAFF_ID}>", inline=False)
+            embed.add_field(name="• **Messaggio:**", value=f"***{member.mention} Staff vi aspetta voi!***", inline=False)
+            embed.add_field(name="• **Regola:**", value="*Entrare in vocale entro 5 minuti.*", inline=False)
+            embed.set_footer(text="Emilia RP • Assistenza • Reagite ✅ se avete preso in carico")
+            if member.avatar:
+                embed.set_thumbnail(url=member.avatar.url)
+
+            # Manda con ping allo staff
+            await canale_log.send(content=f"<@&{RUOLO_STAFF_ID}> {member.mention}", embed=embed)
+
+    # Se esce dal canale, togli dalla lista così se rientra ri-avvisa
+    if before.channel and before.channel.id == VOCALE_ASSISTENZA_ID:
+        if after.channel is None or after.channel.id != VOCALE_ASSISTENZA_ID:
+            utenti_avvisati.discard(member.id)
+
 bot.run(TOKEN)
