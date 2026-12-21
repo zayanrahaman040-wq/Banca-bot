@@ -485,7 +485,7 @@ class GiftView(discord.ui.View):
 
     @discord.ui.button(label="🎁 APRI IL REGALO", style=discord.ButtonStyle.blurple)
     async def apri(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_message("🎉 Hai vinto!\nContatta utente <6775>\nE AVRAI i tuoi soldi 8k in game! Su Emergency Hamburg!")
+        await interaction.response.send_message("🎉 Hai vinto!\nContatta utente <@1564552763864776775>\nE AVRAI i tuoi soldi 8k in game! Su Emergency Hamburg!")
 
 @bot.command()
 async def gift8k(ctx):
