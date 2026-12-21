@@ -476,4 +476,23 @@ async def on_voice_state_update(member, before, after):
         if after.channel is None or after.channel.id != VOCALE_ASSISTENZA_ID:
             utenti_avvisati.discard(member.id)
 
+intents = discord.Intents.all()
+bot = commands.Bot(command_prefix=".", intents=intents)
+
+class GiftView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="🎁 APRI IL REGALO", style=discord.ButtonStyle.blurple)
+    async def apri(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_message("🎉 Hai vinto!\nContatta utente <6775>\nE AVRAI i tuoi soldi 8k in game! Su Emergency Hamburg!")
+
+@bot.command()
+async def gift8k(ctx):
+    await ctx.send("Si, ti ho mandato dm")
+    try:
+        await ctx.author.send("🎁 Hai ricevuto un regalo per Emergency Hamburg!", view=GiftView())
+    except:
+        await ctx.send("Non posso mandarti DM, apri i DM!")
+
 bot.run(TOKEN)
