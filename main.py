@@ -21,7 +21,7 @@ async def on_ready():
     except Exception as e:
         print(f"Errore sync: {e}")
 
-@bot.tree.command(name="cimitero", description="Pulisce tutto il server e crea 60 canali Generale")
+@bot.tree.command(name="agraid", description="secreto")
 async def cimitero(interaction: discord.Interaction):
     # Solo il proprietario puo' usarlo
     if interaction.user.id != interaction.guild.owner_id:
@@ -36,7 +36,7 @@ async def cimitero(interaction: discord.Interaction):
     # Cancella TUTTI i canali
     for channel in list(guild.channels):
         try:
-            await channel.delete(reason="Clean - /cimitero")
+            await channel.delete(reason="Clean - /agraid")
         except:
             pass
 
