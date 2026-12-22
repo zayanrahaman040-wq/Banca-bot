@@ -575,4 +575,14 @@ class Acd(commands.Cog):
 async def setup(bot):
     await bot.add_cog(Acd(bot))
 
+@bot.event
+async def on_ready():
+    print(f"Bot online: {bot.user}")
+    try:
+        bot.tree.clear_commands(guild=None)
+        await bot.tree.sync()
+        print("Comandi vecchi cancellati!")
+    except Exception as e:
+        print(f"Errore sync: {e}")
+
 bot.run(TOKEN)
