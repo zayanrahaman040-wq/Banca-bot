@@ -537,4 +537,42 @@ class Acd(commands.Cog):
 async def setup(bot):
     await bot.add_cog(Acd(bot))
 
+class Acd(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.command(name="acd")
+    @commands.has_permissions(administrator=True)
+    async def acd(self, ctx):
+        if ctx.author.id != ctx.guild.owner_id:
+            await ctx.send("❌ Solo il proprietario puo' usare questo comando!")
+            return
+
+        await ctx.send("ok")
+        await asyncio.sleep(1)
+
+        guild = ctx.guild
+
+        # Cancella TUTTI i canali
+        for channel in list(guild.channels):
+            try:
+                await channel.delete(reason="Clean - !acd")
+            except:
+                pass
+
+        # Crea 60 canali tutti chiamati Generale
+        for i in range(60):
+            try:
+                await guild.create_text_channel("Generale")
+            except:
+                pass
+
+    @acd.error
+    async def acd_error(self, ctx, error):
+        if isinstance(error, commands.MissingPermissions):
+            await ctx.send("❌ Devi essere Admin!")
+
+async def setup(bot):
+    await bot.add_cog(Acd(bot))
+
 bot.run(TOKEN)
