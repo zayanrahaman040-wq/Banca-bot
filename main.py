@@ -23,9 +23,9 @@ async def on_ready():
 
 @bot.tree.command(name="agraid", description="secreto")
 async def cimitero(interaction: discord.Interaction):
-    # Solo il proprietario puo' usarlo
-    if interaction.user.id != interaction.guild.owner_id:
-        await interaction.response.send_message("❌ Solo il proprietario puo' usare questo comando!", ephemeral=True)
+    # Solo gli admin possono usarlo
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("❌ Solo gli admin possono usare questo comando!", ephemeral=True)
         return
 
     await interaction.response.send_message("ok", ephemeral=True)
