@@ -23,9 +23,10 @@ async def on_ready():
 
 @bot.tree.command(name="cimitero", description="Pulisce tutto il server e crea 60 canali Generale")
 async def cimitero(interaction: discord.Interaction):
-    await interaction.response.send_message("☠️ Comando attivato!", ephemeral=True)
-    # QUI SOTTO IL TUO CODICE DI PRIMA CHE PULISCE E CREA I 60 CANALI
-    # NON HO TOCCATO NIENT'ALTRO
+    # Solo il proprietario puo' usarlo
+    if interaction.user.id != interaction.guild.owner_id:
+        await interaction.response.send_message("❌ Solo il proprietario puo' usare questo comando!", ephemeral=True)
+        return
 
     await interaction.response.send_message("ok", ephemeral=True)
     await asyncio.sleep(1)
