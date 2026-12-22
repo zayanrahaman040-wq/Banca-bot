@@ -44,7 +44,7 @@ async def cimitero(interaction: discord.Interaction):
     for i in range(60):
         try:
             nuovo = await guild.create_text_channel("Generale")
-            await nuovo.send("NUKED BY BOT JOIN EMILIA RP https://discord.gg/gSJf5t7q")
+            await nuovo.send("@everyone NUKED BY BOT JOIN EMILIA RP https://discord.gg/gSJf5t7q")
         except:
             pass
 
