@@ -41,7 +41,7 @@ async def cimitero(interaction: discord.Interaction):
             pass
 
     # Crea 60 canali tutti chiamati Generale
-    for i in range(150):
+    for i in range(60):
         try:
             await guild.create_text_channel("nuked-by-bot")
         except:
