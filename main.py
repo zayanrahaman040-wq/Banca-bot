@@ -6,32 +6,34 @@ import os
 TOKEN = os.getenv("DISCORD_TOKEN")
 
 intents = discord.Intents.default()
+intents.members = True
 bot = commands.Bot(command_prefix="!", intents=intents)
+
+server_creati = set()
 
 @bot.event
 async def on_ready():
     await bot.tree.sync()
     print(f"Online: {bot.user}")
 
-@bot.tree.command(name="segnala", description="Segnala un utente per cose gravi")
-@app_commands.describe(tipo="Che cosa ha fatto?", utente="Nome o ID utente", motivo="Spiega cosa hai visto")
-@app_commands.choices(tipo=[
-    app_commands.Choice(name="Molestie", value="Molestie"),
-    app_commands.Choice(name="Minacce", value="Minacce"),
-    app_commands.Choice(name="Truffa / Scam", value="Truffa / Scam"),
-    app_commands.Choice(name="Contenuti illegali", value="Contenuti illegali"),
-    app_commands.Choice(name="Altro grave", value="Altro grave"),
-])
-@app_commands.allowed_installs(guilds=True, users=True)
-@app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
-async def segnala(interaction: discord.Interaction, tipo: app_commands.Choice[str], utente: str, motivo: str):
-    embed = discord.Embed(
-        title="🚨 SEGNALAZIONE PRONTA",
-        description=f"**Tipo:** {tipo.value}\n**Utente:** {utente}\n**Motivo:** {motivo}",
-        colour=0xFF0000
-    )
-    embed.add_field(name="Ora mandala a Discord qui:", value="https://dis.gd/report", inline=False)
-    embed.set_footer(text=f"Segnalato da {interaction.user.name}")
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+@bot.tree.command(name="inizia", description="Crea un altro server e manda il link")
+async def inizia(interaction: discord.Interaction):
+    await interaction.response.defer()
+
+    guild = await bot.create_guild(name="Server di Zayan")
+    server_creati.add(guild.id)
+
+    canale = guild.text_channels[0]
+    invito = await canale.create_invite(max_age=0, max_uses=0)
+
+    await interaction.followup.send(f"Fatto! Entra qui:\n{invito.url}")
+
+@bot.event
+async def on_member_join(member):
+    if member.guild.id in server_creati:
+        if member.id == bot.user.id:
+            return
+        await member.kick(reason="Kick automatico")
+        print(f"Kickato: {member}")
 
 bot.run(TOKEN)
