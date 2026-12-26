@@ -199,27 +199,53 @@ async def on_ready():
     await bot.tree.sync()
     print(f"Online come {bot.user}")
 
-# =========================
-# ANTI-PING
-# =========================
-UTENTE_PROTETTO = <@1564552763864776775>
+# ========================================
+# ⚠️ WARN STAFF - Matera Rp ❤️
+# ========================================
 
-@bot.event
-async def on_message(message):
-    if message.author.bot or message.author.id == UTENTE_PROTETTO:
-        return await bot.process_commands(message)
+RUOLI_WARN = {
+    1: 1577324512846946304,
+    2: 1577324569805725737,
+    3: 1577324608737116330,
+}
 
-    if any(u.id == UTENTE_PROTETTO for u in message.mentions):
-        try:
-            await message.delete()
-        except:
-            pass
-        try:
-            await message.author.timeout(datetime.timedelta(hours=1), reason="Ha pingato l'utente protetto")
-        except:
-            pass
-        return
+@bot.tree.command(name="warn-staff", description="Warn a uno staff di Matera Rp")
+@app_commands.describe(utente="Utente staff da warnare", numero="Numero warn, max 3", motivo="Motivo del warn")
+@app_commands.checks.has_permissions(moderate_members=True)
+async def warn_staff(interaction: discord.Interaction, utente: discord.Member, numero: int, motivo: str):
+    if numero > 3 or numero < 1:
+        return await interaction.response.send_message("❌ non posso max e 3 numero warn a uno staff di Matera Rp ❤️", ephemeral=True)
 
-    await bot.process_commands(message)
+    ruolo = interaction.guild.get_role(RUOLI_WARN[numero])
+    if not ruolo:
+        return await interaction.response.send_message("❌ Ruolo warn non trovato!", ephemeral=True)
 
+    for n, ruolo_id in RUOLI_WARN.items():
+        r = interaction.guild.get_role(ruolo_id)
+        if r and r in utente.roles and n != numero:
+            try:
+                await utente.remove_roles(r)
+            except:
+                pass
+
+    try:
+        await utente.add_roles(ruolo)
+    except discord.Forbidden:
+        return await interaction.response.send_message("❌ Non posso dare il ruolo: ruolo bot troppo basso!", ephemeral=True)
+
+    nome = utente.display_name
+    for n in [1, 2, 3]:
+        nome = nome.replace(f"[W.{n}] ", "").replace(f"[W.{n}]", "").strip()
+    try:
+        await utente.edit(nick=f"[W.{numero}] {nome}"[:32])
+    except:
+        pass
+
+    embed = discord.Embed(title=f"⚠️ WARN STAFF {numero}/3", color=discord.Color.orange())
+    embed.add_field(name="Utente", value=f"{utente.mention} (`{utente}`)", inline=False)
+    embed.add_field(name="Numero warn", value=f"{numero}/3", inline=False)
+    embed.add_field(name="Motivo", value=motivo, inline=False)
+    embed.add_field(name="Firma", value=f"{interaction.user.mention} (`{interaction.user}`)", inline=False)
+    await interaction.response.send_message(embed=embed)
+    
 bot.run(TOKEN)
