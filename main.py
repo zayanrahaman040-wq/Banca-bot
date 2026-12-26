@@ -202,7 +202,7 @@ async def on_ready():
 # =========================
 # ANTI-PING
 # =========================
-UTENTE_PROTETTO = 1564552763864776775
+UTENTE_PROTETTO = <@1564552763864776775>
 
 @bot.event
 async def on_message(message):
