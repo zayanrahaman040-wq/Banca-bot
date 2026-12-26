@@ -199,4 +199,27 @@ async def on_ready():
     await bot.tree.sync()
     print(f"Online come {bot.user}")
 
+# =========================
+# ANTI-PING
+# =========================
+UTENTE_PROTETTO = 1564552763864776775
+
+@bot.event
+async def on_message(message):
+    if message.author.bot or message.author.id == UTENTE_PROTETTO:
+        return await bot.process_commands(message)
+
+    if any(u.id == UTENTE_PROTETTO for u in message.mentions):
+        try:
+            await message.delete()
+        except:
+            pass
+        try:
+            await message.author.timeout(datetime.timedelta(hours=1), reason="Ha pingato l'utente protetto")
+        except:
+            pass
+        return
+
+    await bot.process_commands(message)
+
 bot.run(TOKEN)
