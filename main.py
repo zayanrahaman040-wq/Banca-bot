@@ -1,4 +1,5 @@
 import os
+import aiohttp
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -15,7 +16,30 @@ IMG_SSD = "https://cdn.discordapp.com/attachments/1574009516545155112/1586428021
 intents = discord.Intents.all()
 bot = commands.Bot(command_prefix="!", intents=intents)
 
-# ---------- SSU: bottoni ----------
+# ---------- FACCIA ROBLOX DAL NOME ----------
+async def faccia_roblox(nome):
+    async with aiohttp.ClientSession() as session:
+        # Cerca utente dal nome
+        async with session.post(
+            "https://users.roblox.com/v1/usernames/users",
+            json={"usernames": [nome], "excludeBannedUsers": False}
+        ) as r:
+            data = await r.json()
+            if not data.get("data"):
+                return None, None
+            user_id = data["data"][0]["id"]
+            nome_vero = data["data"][0]["name"]
+
+        # Prende immagine faccia
+        async with session.get(
+            f"https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds={user_id}&size=420x420&format=Png&isCircular=false"
+        ) as r:
+            data = await r.json()
+            if data.get("data"):
+                return nome_vero, data["data"][0]["imageUrl"]
+    return nome_vero, None
+
+# ---------- SSU ----------
 class MotivoStaff(discord.ui.Modal, title="Richiesta Staff"):
     motivo = discord.ui.TextInput(label="Motivo", style=discord.TextStyle.paragraph, required=True)
 
@@ -50,52 +74,79 @@ class RevocaBanView(discord.ui.View):
     async def revoca(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not interaction.user.guild_permissions.administrator:
             return await interaction.response.send_message("❌ Solo chi ha Amministratore può revocare.", ephemeral=True)
-
         nome = self.nome_roblox
         if not nome and interaction.message.embeds:
             nome = interaction.message.embeds[0].title.replace("🔨 BAN - ", "").strip()
-
         await interaction.message.edit(view=None)
         await interaction.response.send_message(
             f"{interaction.user.mention} ha revocato ban di **@{nome}**\nPuoi ritornare in città!"
         )
 
-class SanzioneModal(discord.ui.Modal):
+class BanModal(discord.ui.Modal, title="Ban - Sanzione"):
     nome = discord.ui.TextInput(label="Nome Roblox", required=True)
-    numero = discord.ui.TextInput(label="Numero warn - ban", required=True)
-    motivo = discord.ui.TextInput(label="Motivo", style=discord.TextStyle.paragraph, required=True)
-    motivo_ufficiale = discord.ui.TextInput(label="Motivo ufficiale", style=discord.TextStyle.paragraph, required=True)
-
-    def __init__(self, tipo):
-        super().__init__(title=f"{tipo} - Sanzione")
-        self.tipo = tipo
+    durata = discord.ui.TextInput(label="Numero giorni o perma", placeholder="Es: 3 giorni / perma", required=True)
+    motivo = discord.ui.TextInput(label="Motivo (corto)", placeholder="Es: RDM", max_length=30, required=True)
+    motivo_ufficiale = discord.ui.TextInput(label="Motivo ufficiale (lungo)", style=discord.TextStyle.paragraph, required=True)
 
     async def on_submit(self, interaction: discord.Interaction):
-        is_ban = self.tipo == "BAN"
-        embed = discord.Embed(
-            title=f"{'🔨 BAN' if is_ban else '⚠️ WARN'} - {self.nome.value}",
-            color=discord.Color.red() if is_ban else discord.Color.orange()
-        )
-        embed.add_field(name="Nome Roblox", value=self.nome.value, inline=False)
-        embed.add_field(name=f"Numero {self.tipo.lower()}", value=self.numero.value, inline=False)
+        await interaction.response.defer(ephemeral=True)
+        nome_vero, faccia = await faccia_roblox(self.nome.value.strip())
+        if not nome_vero:
+            return await interaction.followup.send(f"❌ Nome Roblox **{self.nome.value}** non trovato!", ephemeral=True)
+
+        embed = discord.Embed(title=f"🔨 BAN - {nome_vero}", color=discord.Color.red())
+        embed.add_field(name="Nome Roblox", value=nome_vero, inline=False)
+        embed.add_field(name="Durata", value=self.durata.value, inline=False)
         embed.add_field(name="Motivo", value=self.motivo.value, inline=False)
         embed.add_field(name="Motivo ufficiale", value=self.motivo_ufficiale.value, inline=False)
         embed.add_field(name="Firma", value=f"{interaction.user.mention} (`{interaction.user}`)", inline=False)
-        embed.set_footer(text=f"Registrato da {interaction.user}")
+        if faccia:
+            embed.set_thumbnail(url=faccia)
+            embed.set_image(url=faccia)
 
         canale = bot.get_channel(CANALE_FORUM_SANZIONI)
-        view = RevocaBanView(self.nome.value) if is_ban else None
-
         if isinstance(canale, discord.ForumChannel):
-            await canale.create_thread(
-                name=f"{self.tipo} - {self.nome.value} - #{self.numero.value}",
-                embed=embed,
-                view=view
-            )
+            await canale.create_thread(name=f"BAN - {nome_vero} - {self.durata.value}", embed=embed, view=RevocaBanView(nome_vero))
         elif canale:
-            await canale.send(embed=embed, view=view)
+            await canale.send(embed=embed, view=RevocaBanView(nome_vero))
+        await interaction.followup.send(f"✅ BAN registrato per **{nome_vero}**", ephemeral=True)
 
-        await interaction.response.send_message(f"✅ {self.tipo} registrato per **{self.nome.value}**", ephemeral=True)
+class WarnModal(discord.ui.Modal, title="Warn - Sanzione"):
+    nome = discord.ui.TextInput(label="Nome Roblox", required=True)
+    numero = discord.ui.TextInput(label="Numero warn (max 3)", placeholder="1, 2 o 3", required=True)
+    motivo = discord.ui.TextInput(label="Motivo (corto)", placeholder="Es: RDM", max_length=30, required=True)
+    motivo_ufficiale = discord.ui.TextInput(label="Motivo ufficiale (lungo)", style=discord.TextStyle.paragraph, required=True)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        # Controllo max 3
+        try:
+            n = int(self.numero.value.strip())
+        except:
+            return await interaction.response.send_message("❌ Rifiutato: scrivi solo un numero, max è 3 warns!", ephemeral=True)
+        if n > 3 or n < 1:
+            return await interaction.response.send_message("❌ Rifiutato: non si può, max è 3 warns!", ephemeral=True)
+
+        await interaction.response.defer(ephemeral=True)
+        nome_vero, faccia = await faccia_roblox(self.nome.value.strip())
+        if not nome_vero:
+            return await interaction.followup.send(f"❌ Nome Roblox **{self.nome.value}** non trovato!", ephemeral=True)
+
+        embed = discord.Embed(title=f"⚠️ WARN - {nome_vero}", color=discord.Color.orange())
+        embed.add_field(name="Nome Roblox", value=nome_vero, inline=False)
+        embed.add_field(name="Numero warn", value=f"{n}/3", inline=False)
+        embed.add_field(name="Motivo", value=self.motivo.value, inline=False)
+        embed.add_field(name="Motivo ufficiale", value=self.motivo_ufficiale.value, inline=False)
+        embed.add_field(name="Firma", value=f"{interaction.user.mention} (`{interaction.user}`)", inline=False)
+        if faccia:
+            embed.set_thumbnail(url=faccia)
+            embed.set_image(url=faccia)
+
+        canale = bot.get_channel(CANALE_FORUM_SANZIONI)
+        if isinstance(canale, discord.ForumChannel):
+            await canale.create_thread(name=f"WARN - {nome_vero} - {n}/3", embed=embed)
+        elif canale:
+            await canale.send(embed=embed)
+        await interaction.followup.send(f"✅ WARN {n}/3 registrato per **{nome_vero}**", ephemeral=True)
 
 class BanWarnView(discord.ui.View):
     def __init__(self):
@@ -103,22 +154,18 @@ class BanWarnView(discord.ui.View):
 
     @discord.ui.button(label="Ban", style=discord.ButtonStyle.red, emoji="🔨", custom_id="btn_ban")
     async def ban(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_modal(SanzioneModal("BAN"))
+        await interaction.response.send_modal(BanModal())
 
     @discord.ui.button(label="Warn", style=discord.ButtonStyle.grey, emoji="⚠️", custom_id="btn_warn")
     async def warn(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_modal(SanzioneModal("WARN"))
+        await interaction.response.send_modal(WarnModal())
 
 # ---------- COMANDI ----------
 @bot.tree.command(name="ssu", description="Sessione online")
 @app_commands.checks.has_permissions(manage_messages=True)
 async def ssu(interaction: discord.Interaction):
     embed = discord.Embed(
-        description=(
-            "<a:SE_roles:1573040449940361234> ***SSU*** <a:SE_roles:1573040449940361234>\n"
-            "***La Sessione e online! <a:status_online:1548427964637515857>\n"
-            "Entrate game su! Per un roleplay migliore!***"
-        ),
+        description="<a:SE_roles:1573040449940361234> ***SSU*** <a:SE_roles:1573040449940361234>\n***La Sessione e online! <a:status_online:1548427964637515857>\nEntrate game su! Per un roleplay migliore!***",
         color=discord.Color.green()
     )
     embed.set_image(url=IMG_SSU)
@@ -128,11 +175,7 @@ async def ssu(interaction: discord.Interaction):
 @app_commands.checks.has_permissions(manage_messages=True)
 async def ssd(interaction: discord.Interaction):
     embed = discord.Embed(
-        description=(
-            "<a:SE_roles:1573040449940361234> ***SSD*** <a:SE_roles:1573040449940361234>\n"
-            "***La Sessione e offline!\n"
-            "Per favore riposatevi e ci vedremo alla prossima apertura!***"
-        ),
+        description="<a:SE_roles:1573040449940361234> ***SSD*** <a:SE_roles:1573040449940361234>\n***La Sessione e offline!\nPer favore riposatevi e ci vedremo alla prossima apertura!***",
         color=discord.Color.red()
     )
     embed.set_image(url=IMG_SSD)
@@ -143,7 +186,7 @@ async def ssd(interaction: discord.Interaction):
 async def banwarn(interaction: discord.Interaction):
     embed = discord.Embed(
         title="🔨 Sistema Sanzioni",
-        description="**Solo moderatori**\nPremi **Ban** o **Warn** e compila:\n• Nome Roblox\n• Numero warn - ban\n• Motivo\n• Motivo ufficiale",
+        description="**Solo moderatori**\nPremi **Ban** o **Warn** e compila tutto.",
         color=discord.Color.dark_red()
     )
     await interaction.response.send_message(embed=embed, view=BanWarnView())
