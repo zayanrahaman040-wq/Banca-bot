@@ -180,4 +180,120 @@ async def ssd(interaction: discord.Interaction):
     e.set_footer(text=f"Emerald RP | Chiuso da: {interaction.user.display_name}")
     await interaction.response.send_message(embed=e)
 
+# ============================================================
+# VERIFICA ROBLOX - EMERALD RP
+# ============================================================
+verifiche = {}
+
+async def get_roblox_description(uid):
+    async with aiohttp.ClientSession() as session:
+        async with session.get(f"https://users.roblox.com/v1/users/{uid}") as r:
+            data = await r.json()
+            return data.get("description", "")
+
+class CodiceView(discord.ui.View):
+    def __init__(self, user_id, nome, uid, avatar, codice):
+        super().__init__(timeout=600)
+        self.user_id, self.nome, self.uid, self.avatar, self.codice = user_id, nome, uid, avatar, codice
+
+    @discord.ui.button(label="✅ VERIFICA", style=discord.ButtonStyle.green)
+    async def verifica_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.user_id:
+            return await interaction.response.send_message("❌ Questa verifica non è tua!", ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        descrizione = await get_roblox_description(self.uid)
+        if self.codice not in descrizione:
+            e = discord.Embed(title="❌ ERRORE - RIPROVA", description=f"Non ho trovato il codice nella description del tuo account Roblox.\n\nMetti esattamente questo codice:\n```\n{self.codice}\n```\nPoi clicca di nuovo **VERIFICA**.", color=0xFF0000)
+            return await interaction.followup.send(embed=e, ephemeral=True)
+
+        # VERIFICATO
+        db = load_db()
+        db[str(interaction.user.id)] = {"roblox": self.nome, "roblox_id": self.uid, "codice": self.codice}
+        save_db(db)
+        verifiche.pop(interaction.user.id, None)
+        try:
+            await interaction.user.edit(nick=self.nome)
+        except:
+            pass
+        e = discord.Embed(title="✅ VERIFICATO!", description=f"**Verificato! Ora hai accesso a discord buon rp!**\n\n👤 Nome Roblox: **{self.nome}**", color=0x00FF00)
+        if self.avatar: e.set_thumbnail(url=self.avatar)
+        await interaction.followup.send(embed=e, ephemeral=True)
+
+        # LOG
+        cfg = get_cfg(interaction.guild.id, "verification")
+        if cfg.get("log"):
+            try:
+                log = bot.get_channel(cfg["log"]) or await bot.fetch_channel(cfg["log"])
+                el = discord.Embed(title="✅ NUOVO VERIFICATO - EMERALD RP", color=0x00FF00)
+                if self.avatar: el.set_thumbnail(url=self.avatar)
+                el.add_field(name="👤 Discord", value=f"{interaction.user.mention}\n`{interaction.user}`\nID: `{interaction.user.id}`", inline=False)
+                el.add_field(name="🎮 Nome Roblox", value=f"**{self.nome}**\nID Roblox: `{self.uid}`", inline=False)
+                el.add_field(name="🔑 Codice usato", value=f"`{self.codice}`", inline=False)
+                el.set_footer(text=f"Verificato il {datetime.now(ITALIA).strftime('%d/%m/%Y %H:%M')}")
+                await log.send(embed=el)
+            except Exception as ex:
+                print("ERRORE LOG VERIFICA:", repr(ex), flush=True)
+
+    @discord.ui.button(label="❌ ANNULLA", style=discord.ButtonStyle.red)
+    async def annulla_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.user_id:
+            return await interaction.response.send_message("❌ Questa verifica non è tua!", ephemeral=True)
+        verifiche.pop(interaction.user.id, None)
+        await interaction.response.edit_message(content="❌ Verifica cancellata. Clicca di nuovo **ᴠᴇʀɪꜰɪᴄᴀᴛɪ** per riprovare.", embed=None, view=None)
+
+class ConfermaView(discord.ui.View):
+    def __init__(self, user_id, nome, uid, avatar):
+        super().__init__(timeout=300)
+        self.user_id, self.nome, self.uid, self.avatar = user_id, nome, uid, avatar
+
+    @discord.ui.button(label="✅ Si, sono io", style=discord.ButtonStyle.green)
+    async def si_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.user_id:
+            return await interaction.response.send_message("❌ Questa verifica non è tua!", ephemeral=True)
+        codice = f"CREA-{int.from_bytes(os.urandom(3), 'big') % 900000 + 100000}"
+        verifiche[interaction.user.id] = codice
+        e = discord.Embed(title="🔑 METTI UN CODICE", description=f"**1.** Copia questo codice:\n```\n{codice}\n```\n**2.** Vai su Roblox, apri il tuo profilo **{self.nome}**\n**3.** Metti il codice nella tua **description** e salva\n**4.** Torna qui e clicca **VERIFICA**\n\n⚠️ Se metti un codice a caso o non lo metti, ti darà errore.", color=0x00FF00)
+        if self.avatar: e.set_thumbnail(url=self.avatar)
+        await interaction.response.edit_message(embed=e, view=CodiceView(self.user_id, self.nome, self.uid, self.avatar, codice))
+
+    @discord.ui.button(label="❌ No, non sono io", style=discord.ButtonStyle.red)
+    async def no_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.user_id:
+            return await interaction.response.send_message("❌ Questa verifica non è tua!", ephemeral=True)
+        verifiche.pop(interaction.user.id, None)
+        await interaction.response.edit_message(content="❌ Cancellato tutto. Clicca di nuovo **ᴠᴇʀɪꜰɪᴄᴀᴛɪ** e rimetti il nome giusto.", embed=None, view=None)
+
+class VerificaModal(discord.ui.Modal, title="Verifica Roblox"):
+    nome = discord.ui.TextInput(label="Metti solo il tuo nome Roblox", placeholder="Es. Gigitopo17", required=True)
+    async def on_submit(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True)
+        uid, avatar = await get_roblox_data(self.nome.value.strip())
+        if not uid:
+            return await interaction.followup.send(f"❌ Giocatore Roblox **{self.nome.value}** non trovato! Controlla il nome e riprova.", ephemeral=True)
+        e = discord.Embed(title="❓ Sei tu questo giocatore?", description=f"🎮 **Nome Roblox:** {self.nome.value.strip()}\n🆔 **ID Roblox:** `{uid}`", color=0x00FF00)
+        if avatar: e.set_image(url=avatar)
+        await interaction.followup.send(embed=e, view=ConfermaView(interaction.user.id, self.nome.value.strip(), uid, avatar), ephemeral=True)
+
+class VerificaView(discord.ui.View):
+    def __init__(self): super().__init__(timeout=None)
+    @discord.ui.button(label="ᴠᴇʀɪꜰɪᴄᴀᴛɪ", style=discord.ButtonStyle.green, custom_id="verificati_btn")
+    async def verificati_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_modal(VerificaModal())
+
+@bot.tree.command(name="pannello_verifica", description="Manda il pannello Verificati Emerald RP")
+async def pannello_verifica(interaction: discord.Interaction):
+    if not is_admin(interaction):
+        return await interaction.response.send_message("❌ Solo Amministratore!", ephemeral=True)
+    e = discord.Embed(title="💚 EMERALD RP - VERIFICA", description="Benvenuto nel server **Emerald RP**!\n\nPer entrare in città devi prima verificarti con il tuo account Roblox.\n\n**Come funziona:**\n1️⃣ Clicca il bottone verde qui sotto\n2️⃣ Metti solo il tuo nome Roblox\n3️⃣ Controlla se sei tu\n4️⃣ Metti il codice nella description di Roblox\n5️⃣ Clicca VERIFICA e sei dentro!\n\n🎮 Buon RP a tutti i cittadini!", color=0x00FF00)
+    e.set_footer(text="Emerald RP • Sistema di Verifica")
+    await interaction.channel.send(embed=e, view=VerificaView())
+    await interaction.response.send_message("✅ Pannello verifica mandato!", ephemeral=True)
+
+@bot.tree.command(name="log_verification", description="Scegli il canale log delle verifiche")
+async def log_verification(interaction: discord.Interaction, canale: discord.abc.GuildChannel):
+    if not is_admin(interaction):
+        return await interaction.response.send_message("❌ Solo chi ha Amministratore può farlo!", ephemeral=True)
+    set_cfg(interaction.guild.id, "verification", canale.id, canale.id)
+    await interaction.response.send_message(f"✅ LOG VERIFICATION -> {canale.mention}\nLì vedrai chi si verifica, nome Roblox e tutto.", ephemeral=True)
+
 bot.run(TOKEN)
