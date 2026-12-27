@@ -151,4 +151,33 @@ async def on_ready():
     await bot.tree.sync()
     print(f"Bot online: {bot.user}", flush=True)
 
+# ============================================================
+# SSU / SSD - EMERALD RP
+# ============================================================
+@bot.tree.command(name="ssu", description="Sessione online - Emerald RP")
+async def ssu(interaction: discord.Interaction):
+    if not can_use_app(interaction):
+        return await interaction.response.send_message("❌ Non hai il permesso di utilizzare le app!", ephemeral=True)
+    e = discord.Embed(
+        title="***SESSIONE E ONLINE 🟢!***",
+        description="La Sessione e online IL codice andate nel canale: https://discord.com/channels/1581810454836027606/1584649587262623820\nEntrate numerosi in game!",
+        color=0x00FF00
+    )
+    e.set_image(url="https://cdn.discordapp.com/attachments/1586484891183227050/1586702563170975744/IMG-20261227-WA9311.jpg?ex=6b32436a&is=6b30f1ea&hm=10f97837e655dd431e1f909fbbd8c62ddb9fb8ad4526b557ee236f5adbcd18bf&")
+    e.set_footer(text=f"Emerald RP | Aperto da: {interaction.user.display_name}")
+    await interaction.response.send_message(embed=e)
+
+@bot.tree.command(name="ssd", description="Sessione offline - Emerald RP")
+async def ssd(interaction: discord.Interaction):
+    if not can_use_app(interaction):
+        return await interaction.response.send_message("❌ Non hai il permesso di utilizzare le app!", ephemeral=True)
+    e = discord.Embed(
+        title="***SESSIONE E OFFLINE ⛔***",
+        description="La citta di Emerald Rp e chiusa\nAspettate la prossima apertura!\nBuona giornata cari cittadini!",
+        color=0xFF0000
+    )
+    e.set_image(url="https://cdn.discordapp.com/attachments/1586484891183227050/1586702562546163732/IMG-20261227-WA1723.jpg?ex=6b32436a&is=6b30f1ea&hm=6614e813c05a89c4e119b9aa9152926da2953c35bd98841e1abe301589a6531d&")
+    e.set_footer(text=f"Emerald RP | Chiuso da: {interaction.user.display_name}")
+    await interaction.response.send_message(embed=e)
+
 bot.run(TOKEN)
