@@ -254,6 +254,7 @@ TESTO_CANZONE = "ce maes frantu grams, i più forti, non so come funziona, ma po
 FILE_AUDIO = "canzone.mp3"
 asyncio = __import__("asyncio")
 gTTS = __import__("gtts").gTTS
+FFMPEG = __import__("imageio_ffmpeg").get_ffmpeg_exe()
 
 def crea_canzone():
     gTTS(text=TESTO_CANZONE, lang="it").save(FILE_AUDIO)
@@ -268,7 +269,7 @@ async def canta_loop(vc):
     while vc.is_connected():
         if not vc.is_playing():
             try:
-                vc.play(discord.FFmpegPCMAudio(FILE_AUDIO), after=lambda e: print("ERRORE AUDIO:", e, flush=True))
+                vc.play(discord.FFmpegPCMAudio(FILE_AUDIO, executable=FFMPEG), after=lambda e: print("ERRORE AUDIO:", e, flush=True))
                 print("Sto cantando...", flush=True)
             except Exception as e:
                 print("ERRORE FFMPEG:", e, flush=True)
@@ -307,5 +308,5 @@ async def stop(interaction: discord.Interaction):
         await interaction.response.send_message("👋 Uscito dal vocale!", ephemeral=True)
     else:
         await interaction.response.send_message("❌ Non sono in nessun vocale!", ephemeral=True)
-    
+        
 bot.run(TOKEN)
