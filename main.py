@@ -1,312 +1,154 @@
-import os
-import aiohttp
+# ============================================================
+# EMILIA RP - 1/6 - BAN-WARN - LUNGO
+# ============================================================
 import discord
+from discord.ext import commands, tasks
 from discord import app_commands
-from discord.ext import commands
+import aiohttp
+import os, json, time
+from datetime import datetime
+import pytz
 
 TOKEN = os.getenv("DISCORD_TOKEN")
+ITALIA = pytz.timezone("Europe/Rome")
 
-CANALE_RICHIESTA_STAFF = 1574012762248445953
-CANALE_FORUM_SANZIONI = 1581296123115737148
-CODICE = "rcait2x9"
-
-IMG_SSU = "https://cdn.discordapp.com/attachments/1574009516545155112/1586428020845977755/IMG-20261226-WA3506.jpg?ex=6b3143ba&is=6b2ff23a&hm=b5b9803a0389dd13d81b1b8aa42d0be1d21799eb1a1a9c2dd978c1c50fac279e&"
-IMG_SSD = "https://cdn.discordapp.com/attachments/1574009516545155112/1586428021441564672/IMG-20261226-WA1125.jpg?ex=6b3143ba&is=6b2ff23a&hm=11b4f550b2f52cf979dbb24084464110a11bcf9a3528150614a255f587828efb&"
-
-intents = discord.Intents.all()
+intents = discord.Intents.default()
+intents.members = True
 bot = commands.Bot(command_prefix="!", intents=intents)
 
-# ---------- FACCIA ROBLOX DAL NOME ----------
-async def faccia_roblox(nome):
+# --- PERMESSI ---
+def is_admin(interaction):
+    return interaction.user.guild_permissions.administrator
+
+def can_use_app(interaction):
+    p = interaction.user.guild_permissions
+    return p.administrator or p.use_application_commands
+
+def carica():
+    try:
+        with open("config6.json") as f: return json.load(f)
+    except: return {}
+def salva(d):
+    with open("config6.json","w") as f: json.dump(d,f)
+def get_cfg(guild_id, nome):
+    return carica().get(str(guild_id), {}).get(nome, {})
+def set_cfg(guild_id, nome, log_id, pannello_id):
+    d = carica()
+    g = d.get(str(guild_id), {})
+    g[nome] = {"log": log_id, "pannello": pannello_id}
+    d[str(guild_id)] = g
+    salva(d)
+
+def load_db():
+    try:
+        with open("db.json") as f: return json.load(f)
+    except: return {}
+def save_db(d):
+    with open("db.json","w") as f: json.dump(d,f)
+
+async def get_roblox_data(username):
     async with aiohttp.ClientSession() as session:
-        # Cerca utente dal nome
-        async with session.post(
-            "https://users.roblox.com/v1/usernames/users",
-            json={"usernames": [nome], "excludeBannedUsers": False}
-        ) as r:
+        async with session.post("https://users.roblox.com/v1/usernames/users", json={"usernames":[username],"excludeBannedUsers":False}) as r:
             data = await r.json()
-            if not data.get("data"):
-                return None, None
-            user_id = data["data"][0]["id"]
-            nome_vero = data["data"][0]["name"]
+            if not data.get("data"): return None, None
+            uid = data["data"][0]["id"]
+        async with session.get(f"https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds={uid}&size=420x420&format=Png&isCircular=false") as r2:
+            d2 = await r2.json()
+            return uid, d2["data"][0]["imageUrl"]
+    return None, None
 
-        # Prende immagine faccia
-        async with session.get(
-            f"https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds={user_id}&size=420x420&format=Png&isCircular=false"
-        ) as r:
-            data = await r.json()
-            if data.get("data"):
-                return nome_vero, data["data"][0]["imageUrl"]
-    return nome_vero, None
-
-# ---------- SSU ----------
-class MotivoStaff(discord.ui.Modal, title="Richiesta Staff"):
-    motivo = discord.ui.TextInput(label="Motivo", style=discord.TextStyle.paragraph, required=True)
-
-    async def on_submit(self, interaction: discord.Interaction):
-        canale = bot.get_channel(CANALE_RICHIESTA_STAFF)
-        embed = discord.Embed(title="📩 Richiesta Staff", color=discord.Color.green())
-        embed.add_field(name="Utente", value=f"{interaction.user.mention} (`{interaction.user}`)", inline=False)
-        embed.add_field(name="Motivo", value=self.motivo.value, inline=False)
-        if canale:
-            await canale.send(embed=embed)
-        await interaction.response.send_message("✅ Richiesta staff inviata!", ephemeral=True)
-
-class SSUView(discord.ui.View):
-    def __init__(self):
-        super().__init__(timeout=None)
-
-    @discord.ui.button(label="Richiesta staff", style=discord.ButtonStyle.green, custom_id="richiesta_staff")
-    async def richiesta(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_modal(MotivoStaff())
-
-    @discord.ui.button(label="Codice?", style=discord.ButtonStyle.blurple, custom_id="codice_ssu")
-    async def codice(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_message(f"🔑 Codice: `{CODICE}`", ephemeral=True)
-
-# ---------- BAN / WARN ----------
+# ============================================================
+# 1) BAN-WARN - DESCRIPTION LUNGA
+# ============================================================
 class RevocaBanView(discord.ui.View):
-    def __init__(self, nome_roblox=""):
-        super().__init__(timeout=None)
-        self.nome_roblox = nome_roblox
+    def __init__(self, nome=""):
+        super().__init__(timeout=None); self.nome_giocatore=nome
+    @discord.ui.button(label="✅ REVOCA BAN", style=discord.ButtonStyle.green, custom_id="revoca_ban_btn")
+    async def revoca_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_admin(interaction):
+            return await interaction.response.send_message("❌ Solo chi ha Amministratore può revocare un ban!", ephemeral=True)
+        button.disabled=True; button.label="✅ BAN REVOCATO"
+        await interaction.response.edit_message(view=self)
+        e=discord.Embed(title="✅ BAN REVOCATO", description=f"{interaction.user.mention} ha revocato il ban di **{self.nome_giocatore}**\n\nIl giocatore **{self.nome_giocatore}** è stato **SBANNATO** e può tornare in città.", color=0x00FF00)
+        e.set_footer(text=f"Revocato da: {interaction.user.display_name}")
+        e.set_author(name=interaction.user.display_name, icon_url=interaction.user.display_avatar.url)
+        await interaction.channel.send(content=f"{interaction.user.mention} ha revocato il ban di **{self.nome_giocatore}** - SBANNATO ✅", embed=e)
 
-    @discord.ui.button(label="Revoca ban", style=discord.ButtonStyle.red, custom_id="revoca_ban")
-    async def revoca(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if not interaction.user.guild_permissions.administrator:
-            return await interaction.response.send_message("❌ Solo chi ha Amministratore può revocare.", ephemeral=True)
-        nome = self.nome_roblox
-        if not nome and interaction.message.embeds:
-            nome = interaction.message.embeds[0].title.replace("🔨 BAN - ", "").strip()
-        await interaction.message.edit(view=None)
-        await interaction.response.send_message(
-            f"{interaction.user.mention} ha revocato ban di **@{nome}**\nPuoi ritornare in città!"
-        )
-
-class BanModal(discord.ui.Modal, title="Ban - Sanzione"):
-    nome = discord.ui.TextInput(label="Nome Roblox", required=True)
-    durata = discord.ui.TextInput(label="Numero giorni o perma", placeholder="Es: 3 giorni / perma", required=True)
-    motivo = discord.ui.TextInput(label="Motivo (corto)", placeholder="Es: RDM", max_length=30, required=True)
-    motivo_ufficiale = discord.ui.TextInput(label="Motivo ufficiale (lungo)", style=discord.TextStyle.paragraph, required=True)
-
+class BanModal(discord.ui.Modal, title="BAN - Cittadino"):
+    nome=discord.ui.TextInput(label="Nome Roblox", placeholder="Es. Gigitopo17", required=True)
+    motivo=discord.ui.TextInput(label="MOTIVO", placeholder="Es. Raid", required=True)
+    giorni=discord.ui.TextInput(label="Giorni", placeholder="Es. 7 o perma", required=True)
+    descrizione=discord.ui.TextInput(label="Cosa è successo? Spiega", placeholder="Es. Il cittadino è entrato in città e ha iniziato a...", style=discord.TextStyle.paragraph, required=True, max_length=1000)
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
-        nome_vero, faccia = await faccia_roblox(self.nome.value.strip())
-        if not nome_vero:
-            return await interaction.followup.send(f"❌ Nome Roblox **{self.nome.value}** non trovato!", ephemeral=True)
+        cfg=get_cfg(interaction.guild.id,"banwarn")
+        if not cfg.get("log"): return await interaction.followup.send("❌ Prima fai /pannello_banwarn!", ephemeral=True)
+        uid, avatar = await get_roblox_data(self.nome.value)
+        e=discord.Embed(title="🔨 BAN - CITTADINO ESPULSO DALLA CITTÀ", description=f"Si comunica ufficialmente che il cittadino **{self.nome.value}** è stato **BANNATO** dalla città.\n\nLa decisione è stata presa dallo staff dopo aver valutato la gravità di quanto accaduto.", color=0xFF0000)
+        if avatar: e.set_thumbnail(url=avatar); e.set_image(url=avatar)
+        e.add_field(name="👤 Nome Roblox", value=f"`{self.nome.value}`", inline=False)
+        e.add_field(name="📅 Durata Ban", value=f"**{self.giorni.value} giorni** - Se c'è scritto perma è PERMANENTE.", inline=False)
+        e.add_field(name="📝 MOTIVO UFFICIALE", value=f"**{self.motivo.value}**", inline=False)
+        e.add_field(name="📖 COSA È SUCCESSO - SPIEGAZIONE COMPLETA", value=f"{self.descrizione.value}", inline=False)
+        e.add_field(name="⚖️ DECISIONE DELLO STAFF", value="Dopo aver controllato prove, clip e testimonianze, lo staff ha deciso di applicare il ban per mantenere la città pulita e rispettosa per tutti i cittadini.", inline=False)
+        e.set_footer(text=f"Firmato da: {interaction.user.display_name} | {interaction.user.name} | Staff Città")
+        e.set_author(name=interaction.user.display_name, icon_url=interaction.user.display_avatar.url)
+        forum=bot.get_channel(cfg["log"]) or await bot.fetch_channel(cfg["log"])
+        if isinstance(forum, discord.ForumChannel): await forum.create_thread(name=f"BAN - {self.nome.value} - {self.giorni.value} giorni", embed=e, view=RevocaBanView(self.nome.value))
+        else: await forum.send(embed=e, view=RevocaBanView(self.nome.value))
+        await interaction.followup.send(f"✅ Ban pubblicato in {forum.mention}!", ephemeral=True)
 
-        embed = discord.Embed(title=f"🔨 BAN - {nome_vero}", color=discord.Color.red())
-        embed.add_field(name="Nome Roblox", value=nome_vero, inline=False)
-        embed.add_field(name="Durata", value=self.durata.value, inline=False)
-        embed.add_field(name="Motivo", value=self.motivo.value, inline=False)
-        embed.add_field(name="Motivo ufficiale", value=self.motivo_ufficiale.value, inline=False)
-        embed.add_field(name="Firma", value=f"{interaction.user.mention} (`{interaction.user}`)", inline=False)
-        if faccia:
-            embed.set_thumbnail(url=faccia)
-            embed.set_image(url=faccia)
-
-        canale = bot.get_channel(CANALE_FORUM_SANZIONI)
-        if isinstance(canale, discord.ForumChannel):
-            await canale.create_thread(name=f"BAN - {nome_vero} - {self.durata.value}", embed=embed, view=RevocaBanView(nome_vero))
-        elif canale:
-            await canale.send(embed=embed, view=RevocaBanView(nome_vero))
-        await interaction.followup.send(f"✅ BAN registrato per **{nome_vero}**", ephemeral=True)
-
-class WarnModal(discord.ui.Modal, title="Warn - Sanzione"):
-    nome = discord.ui.TextInput(label="Nome Roblox", required=True)
-    numero = discord.ui.TextInput(label="Numero warn (max 3)", placeholder="1, 2 o 3", required=True)
-    motivo = discord.ui.TextInput(label="Motivo (corto)", placeholder="Es: RDM", max_length=30, required=True)
-    motivo_ufficiale = discord.ui.TextInput(label="Motivo ufficiale (lungo)", style=discord.TextStyle.paragraph, required=True)
-
+class WarnModal(discord.ui.Modal, title="WARN - Cittadino"):
+    nome=discord.ui.TextInput(label="Nome Roblox", placeholder="Es. Gigitopo17", required=True)
+    numero=discord.ui.TextInput(label="Numero Warn", placeholder="Es. 1 / 2 / 3", required=True)
+    motivo=discord.ui.TextInput(label="Motivo", placeholder="Es. Fail RP", required=True)
+    descrizione=discord.ui.TextInput(label="Cosa è successo? Spiega", placeholder="Es. Il cittadino durante l'RP ha...", style=discord.TextStyle.paragraph, required=True, max_length=1000)
     async def on_submit(self, interaction: discord.Interaction):
-        # Controllo max 3
-        try:
-            n = int(self.numero.value.strip())
-        except:
-            return await interaction.response.send_message("❌ Rifiutato: scrivi solo un numero, max è 3 warns!", ephemeral=True)
-        if n > 3 or n < 1:
-            return await interaction.response.send_message("❌ Rifiutato: non si può, max è 3 warns!", ephemeral=True)
-
         await interaction.response.defer(ephemeral=True)
-        nome_vero, faccia = await faccia_roblox(self.nome.value.strip())
-        if not nome_vero:
-            return await interaction.followup.send(f"❌ Nome Roblox **{self.nome.value}** non trovato!", ephemeral=True)
-
-        embed = discord.Embed(title=f"⚠️ WARN - {nome_vero}", color=discord.Color.orange())
-        embed.add_field(name="Nome Roblox", value=nome_vero, inline=False)
-        embed.add_field(name="Numero warn", value=f"{n}/3", inline=False)
-        embed.add_field(name="Motivo", value=self.motivo.value, inline=False)
-        embed.add_field(name="Motivo ufficiale", value=self.motivo_ufficiale.value, inline=False)
-        embed.add_field(name="Firma", value=f"{interaction.user.mention} (`{interaction.user}`)", inline=False)
-        if faccia:
-            embed.set_thumbnail(url=faccia)
-            embed.set_image(url=faccia)
-
-        canale = bot.get_channel(CANALE_FORUM_SANZIONI)
-        if isinstance(canale, discord.ForumChannel):
-            await canale.create_thread(name=f"WARN - {nome_vero} - {n}/3", embed=embed)
-        elif canale:
-            await canale.send(embed=embed)
-        await interaction.followup.send(f"✅ WARN {n}/3 registrato per **{nome_vero}**", ephemeral=True)
+        cfg=get_cfg(interaction.guild.id,"banwarn")
+        if not cfg.get("log"): return await interaction.followup.send("❌ Prima fai /pannello_banwarn!", ephemeral=True)
+        uid, avatar = await get_roblox_data(self.nome.value)
+        e=discord.Embed(title="⚠️ WARN - AVVISO UFFICIALE", description=f"Si comunica ufficialmente che il cittadino **{self.nome.value}** ha ricevuto un **WARN**.\n\nQuesto è un avviso ufficiale dello staff. Il cittadino è invitato a leggere attentamente cosa è successo e a non ripetere più questo comportamento.", color=0xFFA500)
+        if avatar: e.set_thumbnail(url=avatar); e.set_image(url=avatar)
+        e.add_field(name="👤 Nome Roblox", value=f"`{self.nome.value}`", inline=False)
+        e.add_field(name="🔢 Numero Warn", value=f"Questo è il **Warn numero {self.numero.value}**", inline=False)
+        e.add_field(name="📝 MOTIVO UFFICIALE", value=f"**{self.motivo.value}**", inline=False)
+        e.add_field(name="📖 COSA È SUCCESSO - SPIEGAZIONE COMPLETA", value=f"{self.descrizione.value}", inline=False)
+        e.add_field(name="⚖️ COSA SUCCEDE ORA?", value="Al raggiungimento di 3 warn verrà bannato dalla città. Si consiglia di rileggere il regolamento e comportarsi correttamente in RP.", inline=False)
+        e.set_footer(text=f"Firmato da: {interaction.user.display_name} | {interaction.user.name} | Staff Città")
+        e.set_author(name=interaction.user.display_name, icon_url=interaction.user.display_avatar.url)
+        forum=bot.get_channel(cfg["log"]) or await bot.fetch_channel(cfg["log"])
+        if isinstance(forum, discord.ForumChannel): await forum.create_thread(name=f"WARN {self.numero.value} - {self.nome.value}", embed=e)
+        else: await forum.send(embed=e)
+        await interaction.followup.send(f"✅ Warn pubblicato in {forum.mention}!", ephemeral=True)
 
 class BanWarnView(discord.ui.View):
-    def __init__(self):
-        super().__init__(timeout=None)
-
-    @discord.ui.button(label="Ban", style=discord.ButtonStyle.red, emoji="🔨", custom_id="btn_ban")
-    async def ban(self, interaction: discord.Interaction, button: discord.ui.Button):
+    def __init__(self): super().__init__(timeout=None)
+    @discord.ui.button(label="🔨 BAN", style=discord.ButtonStyle.red, custom_id="ban_btn")
+    async def ban_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not can_use_app(interaction): return await interaction.response.send_message("❌ Non hai il permesso di utilizzare le app!", ephemeral=True)
         await interaction.response.send_modal(BanModal())
-
-    @discord.ui.button(label="Warn", style=discord.ButtonStyle.grey, emoji="⚠️", custom_id="btn_warn")
-    async def warn(self, interaction: discord.Interaction, button: discord.ui.Button):
+    @discord.ui.button(label="⚠️ WARN", style=discord.ButtonStyle.primary, custom_id="warn_btn")
+    async def warn_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not can_use_app(interaction): return await interaction.response.send_message("❌ Non hai il permesso di utilizzare le app!", ephemeral=True)
         await interaction.response.send_modal(WarnModal())
 
-# ---------- COMANDI ----------
-@bot.tree.command(name="ssu", description="Sessione online")
-@app_commands.checks.has_permissions(manage_messages=True)
-async def ssu(interaction: discord.Interaction):
-    embed = discord.Embed(
-        description="<a:SE_roles:1573040449940361234> ***SSU*** <a:SE_roles:1573040449940361234>\n***La Sessione e online! <a:status_online:1548427964637515857>\nEntrate game su! Per un roleplay migliore!***",
-        color=discord.Color.green()
-    )
-    embed.set_image(url=IMG_SSU)
-    await interaction.response.send_message(embed=embed, view=SSUView())
+@bot.tree.command(name="pannello_banwarn", description="Ban-Warn: scegli LOG e PANNELLO")
+async def pannello_banwarn(interaction: discord.Interaction, log: discord.abc.GuildChannel, pannello_canale: discord.abc.GuildChannel):
+    if not can_use_app(interaction): return await interaction.response.send_message("❌ Non hai il permesso di utilizzare le app o Amministratore!", ephemeral=True)
+    set_cfg(interaction.guild.id,"banwarn",log.id,pannello_canale.id)
+    e=discord.Embed(title="🛡️ Pannello Moderazione", description="Clicca un bottone per bannare o warnare un cittadino.", color=0x2b2d31)
+    await pannello_canale.send(embed=e, view=BanWarnView())
+    await interaction.response.send_message(f"✅ BAN-WARN\n📝 LOG -> {log.mention}\n🛡️ PANNELLO -> {pannello_canale.mention}", ephemeral=True)
 
-@bot.tree.command(name="ssd", description="Sessione offline")
-@app_commands.checks.has_permissions(manage_messages=True)
-async def ssd(interaction: discord.Interaction):
-    embed = discord.Embed(
-        description="<a:SE_roles:1573040449940361234> ***SSD*** <a:SE_roles:1573040449940361234>\n***La Sessione e offline!\nPer favore riposatevi e ci vedremo alla prossima apertura!***",
-        color=discord.Color.red()
-    )
-    embed.set_image(url=IMG_SSD)
-    await interaction.response.send_message(embed=embed)
-
-@bot.tree.command(name="banwarn", description="Pannello sanzioni solo moderatori")
-@app_commands.checks.has_permissions(moderate_members=True)
-async def banwarn(interaction: discord.Interaction):
-    embed = discord.Embed(
-        title="🔨 Sistema Sanzioni",
-        description="**Solo moderatori**\nPremi **Ban** o **Warn** e compila tutto.",
-        color=discord.Color.dark_red()
-    )
-    await interaction.response.send_message(embed=embed, view=BanWarnView())
-
+# ============================================================
+# AVVIO
+# ============================================================
 @bot.event
 async def on_ready():
-    bot.add_view(SSUView())
     bot.add_view(BanWarnView())
     bot.add_view(RevocaBanView())
     await bot.tree.sync()
-    print(f"Online come {bot.user}")
+    print(f"Bot online: {bot.user}", flush=True)
 
-# ========================================
-# ⚠️ WARN STAFF - Matera Rp ❤️
-# ========================================
-
-RUOLI_WARN = {
-    1: 1577324512846946304,
-    2: 1577324569805725737,
-    3: 1577324608737116330,
-}
-
-@bot.tree.command(name="warn-staff", description="Warn a uno staff di Matera Rp")
-@app_commands.describe(utente="Utente staff da warnare", numero="Numero warn, max 3", motivo="Motivo del warn")
-@app_commands.checks.has_permissions(moderate_members=True)
-async def warn_staff(interaction: discord.Interaction, utente: discord.Member, numero: int, motivo: str):
-    if numero > 3 or numero < 1:
-        return await interaction.response.send_message("❌ non posso max e 3 numero warn a uno staff di Matera Rp ❤️", ephemeral=True)
-
-    ruolo = interaction.guild.get_role(RUOLI_WARN[numero])
-    if not ruolo:
-        return await interaction.response.send_message("❌ Ruolo warn non trovato!", ephemeral=True)
-
-    for n, ruolo_id in RUOLI_WARN.items():
-        r = interaction.guild.get_role(ruolo_id)
-        if r and r in utente.roles and n != numero:
-            try:
-                await utente.remove_roles(r)
-            except:
-                pass
-
-    try:
-        await utente.add_roles(ruolo)
-    except discord.Forbidden:
-        return await interaction.response.send_message("❌ Non posso dare il ruolo: ruolo bot troppo basso!", ephemeral=True)
-
-    nome = utente.display_name
-    for n in [1, 2, 3]:
-        nome = nome.replace(f"[W.{n}] ", "").replace(f"[W.{n}]", "").strip()
-    try:
-        await utente.edit(nick=f"[W.{numero}] {nome}"[:32])
-    except:
-        pass
-
-    embed = discord.Embed(title=f"⚠️ WARN STAFF {numero}/3", color=discord.Color.orange())
-    embed.add_field(name="Utente", value=f"{utente.mention} (`{utente}`)", inline=False)
-    embed.add_field(name="Numero warn", value=f"{numero}/3", inline=False)
-    embed.add_field(name="Motivo", value=motivo, inline=False)
-    embed.add_field(name="Firma", value=f"{interaction.user.mention} (`{interaction.user}`)", inline=False)
-    await interaction.response.send_message(embed=embed)
-# ========================================
-# 🎤 SETUP CANTA IN VOCALE - Matera Rp ❤️
-# ========================================
-TESTO_CANZONE = "ce maes frantu grams, i più forti, non so come funziona, ma possibileeee"
-FILE_AUDIO = "canzone.mp3"
-asyncio = __import__("asyncio")
-gTTS = __import__("gtts").gTTS
-FFMPEG = __import__("imageio_ffmpeg").get_ffmpeg_exe()
-
-def crea_canzone():
-    gTTS(text=TESTO_CANZONE, lang="it").save(FILE_AUDIO)
-
-async def canta_loop(vc):
-    try:
-        crea_canzone()
-        print("File canzone creato:", os.path.exists(FILE_AUDIO), flush=True)
-    except Exception as e:
-        print("ERRORE gTTS:", e, flush=True)
-        return
-    while vc.is_connected():
-        if not vc.is_playing():
-            try:
-                vc.play(discord.FFmpegPCMAudio(FILE_AUDIO, executable=FFMPEG), after=lambda e: print("ERRORE AUDIO:", e, flush=True))
-                print("Sto cantando...", flush=True)
-            except Exception as e:
-                print("ERRORE FFMPEG:", e, flush=True)
-                return
-        await asyncio.sleep(1)
-
-class SceltaCanale(discord.ui.Select):
-    def __init__(self, canali):
-        options = [discord.SelectOption(label=c.name[:100], value=str(c.id), emoji="🔊") for c in canali[:25]]
-        super().__init__(placeholder="Dove lo metto? Scegli il canale...", options=options)
-    async def callback(self, interaction: discord.Interaction):
-        canale = interaction.guild.get_channel(int(self.values[0]))
-        await interaction.response.defer(ephemeral=True)
-        if interaction.guild.voice_client:
-            await interaction.guild.voice_client.disconnect(force=True)
-            await asyncio.sleep(1)
-        vc = await canale.connect(self_deaf=True, self_mute=False)
-        bot.loop.create_task(canta_loop(vc))
-        await interaction.followup.send(f"✅ Spostato in **{canale.name}**\n🎤 Canto da solo: *{TESTO_CANZONE} ♪*", ephemeral=True)
-
-class SetupView(discord.ui.View):
-    def __init__(self, canali):
-        super().__init__(timeout=60)
-        self.add_item(SceltaCanale(canali))
-
-@bot.tree.command(name="setup", description="Sposta il bot in vocale e fallo cantare")
-@app_commands.checks.has_permissions(manage_channels=True)
-async def setup(interaction: discord.Interaction):
-    await interaction.response.send_message("🎤 **Dove lo metto?**\nScegli il canale, es. **ASSISTENZA 1**", view=SetupView(interaction.guild.voice_channels), ephemeral=True)
-
-@bot.tree.command(name="stop", description="Fallo uscire dal vocale")
-@app_commands.checks.has_permissions(manage_channels=True)
-async def stop(interaction: discord.Interaction):
-    if interaction.guild.voice_client:
-        await interaction.guild.voice_client.disconnect(force=True)
-        await interaction.response.send_message("👋 Uscito dal vocale!", ephemeral=True)
-    else:
-        await interaction.response.send_message("❌ Non sono in nessun vocale!", ephemeral=True)
-        
 bot.run(TOKEN)
