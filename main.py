@@ -247,29 +247,38 @@ async def warn_staff(interaction: discord.Interaction, utente: discord.Member, n
     embed.add_field(name="Motivo", value=motivo, inline=False)
     embed.add_field(name="Firma", value=f"{interaction.user.mention} (`{interaction.user}`)", inline=False)
     await interaction.response.send_message(embed=embed)
-
 # ========================================
 # 🎤 SETUP CANTA IN VOCALE - Matera Rp ❤️
 # ========================================
 TESTO_CANZONE = "ce maes frantu grams, i più forti, non so come funziona, ma possibileeee"
 FILE_AUDIO = "canzone.mp3"
+asyncio = __import__("asyncio")
+gTTS = __import__("gtts").gTTS
 
 def crea_canzone():
-    if not os.path.exists(FILE_AUDIO):
-        gTTS(text=TESTO_CANZONE, lang="it").save(FILE_AUDIO)
+    gTTS(text=TESTO_CANZONE, lang="it").save(FILE_AUDIO)
 
 async def canta_loop(vc):
-    crea_canzone()
+    try:
+        crea_canzone()
+        print("File canzone creato:", os.path.exists(FILE_AUDIO), flush=True)
+    except Exception as e:
+        print("ERRORE gTTS:", e, flush=True)
+        return
     while vc.is_connected():
         if not vc.is_playing():
-            vc.play(discord.FFmpegPCMAudio(FILE_AUDIO))
+            try:
+                vc.play(discord.FFmpegPCMAudio(FILE_AUDIO), after=lambda e: print("ERRORE AUDIO:", e, flush=True))
+                print("Sto cantando...", flush=True)
+            except Exception as e:
+                print("ERRORE FFMPEG:", e, flush=True)
+                return
         await asyncio.sleep(1)
 
 class SceltaCanale(discord.ui.Select):
     def __init__(self, canali):
         options = [discord.SelectOption(label=c.name[:100], value=str(c.id), emoji="🔊") for c in canali[:25]]
         super().__init__(placeholder="Dove lo metto? Scegli il canale...", options=options)
-
     async def callback(self, interaction: discord.Interaction):
         canale = interaction.guild.get_channel(int(self.values[0]))
         await interaction.response.defer(ephemeral=True)
@@ -288,11 +297,7 @@ class SetupView(discord.ui.View):
 @bot.tree.command(name="setup", description="Sposta il bot in vocale e fallo cantare")
 @app_commands.checks.has_permissions(manage_channels=True)
 async def setup(interaction: discord.Interaction):
-    await interaction.response.send_message(
-        "🎤 **Dove lo metto?**\nScegli il canale, es. **ASSISTENZA 1**",
-        view=SetupView(interaction.guild.voice_channels),
-        ephemeral=True
-    )
+    await interaction.response.send_message("🎤 **Dove lo metto?**\nScegli il canale, es. **ASSISTENZA 1**", view=SetupView(interaction.guild.voice_channels), ephemeral=True)
 
 @bot.tree.command(name="stop", description="Fallo uscire dal vocale")
 @app_commands.checks.has_permissions(manage_channels=True)
