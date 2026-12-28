@@ -310,6 +310,77 @@ class DatiRPModal(discord.ui.Modal, title="ᴅᴀᴛɪ ʀᴘ"):
     id_discord = discord.ui.TextInput(label="ɪᴅ ᴅɪꜱᴄᴏʀᴅ", placeholder="Esempio: 123456789012345678", required=True)
     async def on_submit(self, interaction: discord.Interaction):
         dati = verifica_sessioni.get(interaction.user.id)
+# =========================
+# === VERIFICA CITTA ===
+# =========================
+
+verifica_sessioni = {}
+
+# =========================
+# === ROBLOX USER ===
+# =========================
+
+async def roblox_user(username):
+    async with aiohttp.ClientSession() as s:
+        async with s.post("https://users.roblox.com/v1/usernames/users", json={"usernames": [username], "excludeBannedUsers": True}) as r:
+            data = await r.json()
+        if not data.get("data"):
+            return None
+        user = data["data"][0]
+        async with s.get(f"https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds={user['id']}&size=420x420&format=Png&isCircular=false") as r:
+            thumb = await r.json()
+        user["avatar"] = thumb["data"][0]["imageUrl"] if thumb.get("data") else None
+        return user
+
+# =========================
+# === MODAL CODICE ===
+# =========================
+
+class CodiceModal(discord.ui.Modal, title="ᴠᴇʀɪꜰɪᴄᴀ ᴄᴏᴅɪᴄᴇ"):
+    codice = discord.ui.TextInput(label="ɪɴꜱᴇʀɪꜱᴄɪ ɪʟ ᴄᴏᴅɪᴄᴇ", placeholder="Esempio: CHDJCYO", required=True)
+    async def on_submit(self, interaction: discord.Interaction):
+        dati = verifica_sessioni.get(interaction.user.id)
+        if not dati:
+            return await interaction.response.send_message("❌ ꜱᴇꜱꜱɪᴏɴᴇ ꜱᴄᴀᴅᴜᴛᴀ, ʀɪᴘʀᴏᴠᴀ.", ephemeral=True)
+        if self.codice.value.strip().upper() != dati["codice"]:
+            verifica_sessioni.pop(interaction.user.id, None)
+            return await interaction.response.send_message("❌ ᴄᴏᴅɪᴄᴇ ꜱʙᴀɢʟɪᴀᴛᴏ. ᴛᴜᴛᴛᴏ ᴄᴀɴᴄᴇʟʟᴀᴛᴏ, ʀɪᴘʀᴏᴠᴀ ᴅᴀ ᴄᴀᴘᴏ.", ephemeral=True)
+        verifica_sessioni.pop(interaction.user.id, None)
+        try:
+            await interaction.user.edit(nick=f"{dati['nome_rp']} | {dati['roblox']['name']}")
+        except:
+            pass
+        ruolo = discord.utils.get(interaction.guild.roles, name="Verificato") or discord.utils.get(interaction.guild.roles, name="Cittadino")
+        if ruolo:
+            try:
+                await interaction.user.add_roles(ruolo)
+            except:
+                pass
+        embed = discord.Embed(title="✅ ᴠᴇʀɪꜰɪᴄᴀ ᴄᴏᴍᴘʟᴇᴛᴀᴛᴀ!", description="ᴏʀᴀ ʜᴀɪ ᴀᴄᴄᴇꜱꜱᴏ ᴀʟ ꜱᴇʀᴠᴇʀ!\n\n**ʙᴇɴᴠᴇɴᴜᴛᴏ ɪɴ ᴄɪᴛᴛÀ!**", color=0x2ecc71)
+        if dati["roblox"].get("avatar"):
+            embed.set_thumbnail(url=dati["roblox"]["avatar"])
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+# =========================
+# === VIEW CODICE ===
+# =========================
+
+class CodiceView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=300)
+    @discord.ui.button(label="ᴠᴇʀɪꜰɪᴄᴀ", emoji="✅", style=discord.ButtonStyle.success)
+    async def verifica(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_modal(CodiceModal())
+
+# =========================
+# === MODAL DATI RP ===
+# =========================
+
+class DatiRPModal(discord.ui.Modal, title="ᴅᴀᴛɪ ʀᴘ"):
+    nome_rp = discord.ui.TextInput(label="ɴᴏᴍᴇ ᴇ ᴄᴏɢɴᴏᴍᴇ ʀᴘ", placeholder="Esempio: Mario Rossi", required=True)
+    id_discord = discord.ui.TextInput(label="ɪᴅ ᴅɪꜱᴄᴏʀᴅ", placeholder="Esempio: 123456789012345678", required=True)
+    async def on_submit(self, interaction: discord.Interaction):
+        dati = verifica_sessioni.get(interaction.user.id)
         if not dati:
             return await interaction.response.send_message("❌ ꜱᴇꜱꜱɪᴏɴᴇ ꜱᴄᴀᴅᴜᴛᴀ, ʀɪᴘʀᴏᴠᴀ.", ephemeral=True)
         dati["nome_rp"] = self.nome_rp.value.strip()
@@ -374,4 +445,5 @@ async def setupverifica(interaction: discord.Interaction):
     embed.set_footer(text="ᴄɪᴛᴛÀ • ᴠᴇʀɪꜰɪᴄᴀ")
     await interaction.channel.send(embed=embed, view=VerificaView())
     await interaction.response.send_message("✅ ᴇᴍʙᴇᴅ ᴠᴇʀɪꜰɪᴄᴀ ᴍᴀɴᴅᴀᴛᴏ!", ephemeral=True)
+    
 bot.run(TOKEN)
