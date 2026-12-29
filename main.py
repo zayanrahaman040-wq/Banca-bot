@@ -1,12 +1,12 @@
 # ============================================================
 # EMILIA RP - 1/6 - BAN-WARN - LUNGO
+# /ban-warn <log_warn> <log_ban> <pannello_ban_warn>
 # ============================================================
 import discord
-from discord.ext import commands, tasks
+from discord.ext import commands
 from discord import app_commands
 import aiohttp
-import os, json, time
-from datetime import datetime
+import os, json
 import pytz
 
 TOKEN = os.getenv("DISCORD_TOKEN")
@@ -28,23 +28,19 @@ def carica():
     try:
         with open("config6.json") as f: return json.load(f)
     except: return {}
+
 def salva(d):
     with open("config6.json","w") as f: json.dump(d,f)
+
 def get_cfg(guild_id, nome):
     return carica().get(str(guild_id), {}).get(nome, {})
-def set_cfg(guild_id, nome, log_id, pannello_id):
+
+def set_cfg(guild_id, nome, log_warn_id, log_ban_id, pannello_id):
     d = carica()
     g = d.get(str(guild_id), {})
-    g[nome] = {"log": log_id, "pannello": pannello_id}
+    g[nome] = {"log_warn": log_warn_id, "log_ban": log_ban_id, "pannello": pannello_id}
     d[str(guild_id)] = g
     salva(d)
-
-def load_db():
-    try:
-        with open("db.json") as f: return json.load(f)
-    except: return {}
-def save_db(d):
-    with open("db.json","w") as f: json.dump(d,f)
 
 async def get_roblox_data(username):
     async with aiohttp.ClientSession() as session:
@@ -82,7 +78,7 @@ class BanModal(discord.ui.Modal, title="BAN - Cittadino"):
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
         cfg=get_cfg(interaction.guild.id,"banwarn")
-        if not cfg.get("log"): return await interaction.followup.send("❌ Prima fai /pannello_banwarn!", ephemeral=True)
+        if not cfg.get("log_ban"): return await interaction.followup.send("❌ Prima fai /ban-warn!", ephemeral=True)
         uid, avatar = await get_roblox_data(self.nome.value)
         e=discord.Embed(title="🔨 BAN - CITTADINO ESPULSO DALLA CITTÀ", description=f"Si comunica ufficialmente che il cittadino **{self.nome.value}** è stato **BANNATO** dalla città.\n\nLa decisione è stata presa dallo staff dopo aver valutato la gravità di quanto accaduto.", color=0xFF0000)
         if avatar: e.set_thumbnail(url=avatar); e.set_image(url=avatar)
@@ -93,7 +89,7 @@ class BanModal(discord.ui.Modal, title="BAN - Cittadino"):
         e.add_field(name="⚖️ DECISIONE DELLO STAFF", value="Dopo aver controllato prove, clip e testimonianze, lo staff ha deciso di applicare il ban per mantenere la città pulita e rispettosa per tutti i cittadini.", inline=False)
         e.set_footer(text=f"Firmato da: {interaction.user.display_name} | {interaction.user.name} | Staff Città")
         e.set_author(name=interaction.user.display_name, icon_url=interaction.user.display_avatar.url)
-        forum=bot.get_channel(cfg["log"]) or await bot.fetch_channel(cfg["log"])
+        forum=bot.get_channel(cfg["log_ban"]) or await bot.fetch_channel(cfg["log_ban"])
         if isinstance(forum, discord.ForumChannel): await forum.create_thread(name=f"BAN - {self.nome.value} - {self.giorni.value} giorni", embed=e, view=RevocaBanView(self.nome.value))
         else: await forum.send(embed=e, view=RevocaBanView(self.nome.value))
         await interaction.followup.send(f"✅ Ban pubblicato in {forum.mention}!", ephemeral=True)
@@ -106,7 +102,7 @@ class WarnModal(discord.ui.Modal, title="WARN - Cittadino"):
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
         cfg=get_cfg(interaction.guild.id,"banwarn")
-        if not cfg.get("log"): return await interaction.followup.send("❌ Prima fai /pannello_banwarn!", ephemeral=True)
+        if not cfg.get("log_warn"): return await interaction.followup.send("❌ Prima fai /ban-warn!", ephemeral=True)
         uid, avatar = await get_roblox_data(self.nome.value)
         e=discord.Embed(title="⚠️ WARN - AVVISO UFFICIALE", description=f"Si comunica ufficialmente che il cittadino **{self.nome.value}** ha ricevuto un **WARN**.\n\nQuesto è un avviso ufficiale dello staff. Il cittadino è invitato a leggere attentamente cosa è successo e a non ripetere più questo comportamento.", color=0xFFA500)
         if avatar: e.set_thumbnail(url=avatar); e.set_image(url=avatar)
@@ -117,7 +113,7 @@ class WarnModal(discord.ui.Modal, title="WARN - Cittadino"):
         e.add_field(name="⚖️ COSA SUCCEDE ORA?", value="Al raggiungimento di 3 warn verrà bannato dalla città. Si consiglia di rileggere il regolamento e comportarsi correttamente in RP.", inline=False)
         e.set_footer(text=f"Firmato da: {interaction.user.display_name} | {interaction.user.name} | Staff Città")
         e.set_author(name=interaction.user.display_name, icon_url=interaction.user.display_avatar.url)
-        forum=bot.get_channel(cfg["log"]) or await bot.fetch_channel(cfg["log"])
+        forum=bot.get_channel(cfg["log_warn"]) or await bot.fetch_channel(cfg["log_warn"])
         if isinstance(forum, discord.ForumChannel): await forum.create_thread(name=f"WARN {self.numero.value} - {self.nome.value}", embed=e)
         else: await forum.send(embed=e)
         await interaction.followup.send(f"✅ Warn pubblicato in {forum.mention}!", ephemeral=True)
@@ -133,13 +129,14 @@ class BanWarnView(discord.ui.View):
         if not can_use_app(interaction): return await interaction.response.send_message("❌ Non hai il permesso di utilizzare le app!", ephemeral=True)
         await interaction.response.send_modal(WarnModal())
 
-@bot.tree.command(name="pannello_banwarn", description="Ban-Warn: scegli LOG e PANNELLO")
-async def pannello_banwarn(interaction: discord.Interaction, log: discord.abc.GuildChannel, pannello_canale: discord.abc.GuildChannel):
+@bot.tree.command(name="ban-warn", description="Ban-Warn: scegli LOG WARN, LOG BAN e PANNELLO")
+@app_commands.describe(log_warn="Canale dove vanno i WARN", log_ban="Canale dove vanno i BAN", pannello_ban_warn="Canale dove va il pannello")
+async def ban_warn(interaction: discord.Interaction, log_warn: discord.abc.GuildChannel, log_ban: discord.abc.GuildChannel, pannello_ban_warn: discord.abc.GuildChannel):
     if not can_use_app(interaction): return await interaction.response.send_message("❌ Non hai il permesso di utilizzare le app o Amministratore!", ephemeral=True)
-    set_cfg(interaction.guild.id,"banwarn",log.id,pannello_canale.id)
+    set_cfg(interaction.guild.id,"banwarn",log_warn.id,log_ban.id,pannello_ban_warn.id)
     e=discord.Embed(title="🛡️ Pannello Moderazione", description="Clicca un bottone per bannare o warnare un cittadino.", color=0x2b2d31)
-    await pannello_canale.send(embed=e, view=BanWarnView())
-    await interaction.response.send_message(f"✅ BAN-WARN\n📝 LOG -> {log.mention}\n🛡️ PANNELLO -> {pannello_canale.mention}", ephemeral=True)
+    await pannello_ban_warn.send(embed=e, view=BanWarnView())
+    await interaction.response.send_message(f"✅ BAN-WARN\n⚠️ LOG WARN -> {log_warn.mention}\n🔨 LOG BAN -> {log_ban.mention}\n🛡️ PANNELLO -> {pannello_ban_warn.mention}", ephemeral=True)
 
 # ============================================================
 # AVVIO
