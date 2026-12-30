@@ -527,5 +527,27 @@ async def setupverifica(interaction: discord.Interaction):
     embed.set_footer(text="ᴄɪᴛᴛÀ • ᴠᴇʀɪꜰɪᴄᴀ")
     await interaction.channel.send(embed=embed, view=VerificaView())
     await interaction.response.send_message("✅ ᴇᴍʙᴇᴅ ᴠᴇʀɪꜰɪᴄᴀ ᴍᴀɴᴅᴀᴛᴏ!", ephemeral=True)
+
+# ===== PADOVA RP SSU =====
+
+@bot.tree.command(name="ssu", description="Annuncia la sessione online")
+async def ssu(interaction: discord.Interaction, giocatori: int = 50, codice: str = "vr2r2ann"):
+    embed = discord.Embed(
+        description=(
+            "<:Notification_On:1586778427422281809> **Padova RP | Sessione Online (SSU)**\n"
+            "<:Stats:1586778430014488816> **Stato attuale:** *Online*\n"
+            f"<:game:1586543875936493789> **Giocatori attuali:** `{giocatori}`\n"
+            f"<a:lockk:1586778433218813993> **Codice di accesso:** `{codice}`\n\n"
+            "<a:razzo:1586778436293230776> **Buon divertimento e buon RolePlay a tutti!**\n"
+            "**ⓘ | COME ENTRARE?**\n\n"
+            "<a:ticket12:1586778439107739910> *Apri un ticket per ricevere assistenza dal nostro Staff oppure [**clicca qui per entrare**](https://www.roblox.com/share?v=v2&code=5ihdm3h6hdpx7g).*\n"
+            "<a:Rules:1586778445038231733> *Ricorda di rispettare il [**Regolamento di Padova RP**](https://discord.com/channels/1360653631874928891/1360711368826683506) per evitare sanzioni.*"
+        ),
+        color=discord.Color.green()
+    )
+
+    embed.set_image(url="https://cdn.discordapp.com/attachments/1424888816535343145/1587804166867390556/padova_server_online.gif?ex=6b36455d&is=6b34f3dd&hm=511e87be29854bd9e491f0bf2ac35f79fedf8def29347e3e87049775565cb444&.gif")
+
+    await interaction.response.send_message(embed=embed)
     
 bot.run(TOKEN)
