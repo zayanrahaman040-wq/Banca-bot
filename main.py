@@ -535,8 +535,8 @@ CODICE_SERVER = "sc1i0prx"
 CANALE_NOTIFICHE_ID = 1588075060420415568
 RUOLO_STAFF_ID = 1578394340697313310
 
-IMG_SSU = "https://cdn.discordapp.com/attachments/1577795554329501726/1588079636116537436/4605ebf4-fef8-481f-a901-ffe7ad806ecc.gif?ex=6b3745ea&is=6b35f46a&hm=31077ae194b9b11c32a86f888461f6619aa32ed15d9633602cb41ad301b31a62&"
-IMG_SSD = "https://cdn.discordapp.com/attachments/1577795554329501726/1588080973143212187/aebbe0c3-6dd0-4cf1-a94f-cece86d076e4.gif?ex=6b374729&is=6b35f5a9&hm=9c5a4cc0f1235c595569ba27af4b8a15a9cbdb78140273ab83ff00a106404f1a&"
+IMG_SSU = "https://cdn.discordapp.com/attachments/1577795554329501726/1588087049557381212/4605ebf4-fef8-481f-a901-ffe7ad806ecc.gif?ex=6b374cd1&is=6b35fb51&hm=3986aa064b7f3197fe323822b17ed0ecb1404087f2b2eef2f751b81776e29f1d&"
+IMG_SSD = "https://cdn.discordapp.com/attachments/1577795554329501726/1588087049116983436/aebbe0c3-6dd0-4cf1-a94f-cece86d076e4.gif?ex=6b374cd1&is=6b35fb51&hm=55983750edc97bc017c96129cac1c7b136c617b75c5ceaa4e988691d1a22cd4f&"
 
 # ==================================================
 # MODAL RICHIESTA STAFF
