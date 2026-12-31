@@ -528,7 +528,6 @@ async def setupverifica(interaction: discord.Interaction):
     await interaction.channel.send(embed=embed, view=VerificaView())
     await interaction.response.send_message("✅ ᴇᴍʙᴇᴅ ᴠᴇʀɪꜰɪᴄᴀ ᴍᴀɴᴅᴀᴛᴏ!", ephemeral=True)
 
-
 # ==================================================
 # CONFIG
 # ==================================================
@@ -543,31 +542,17 @@ IMG_SSD = "https://cdn.discordapp.com/attachments/1577795554329501726/1588080973
 # MODAL RICHIESTA STAFF
 # ==================================================
 class StaffModal(discord.ui.Modal, title="Richiesta Staff"):
-    motivazione = discord.ui.TextInput(
-        label="Motivazione",
-        placeholder="Scrivi perché vuoi lo staff in game...",
-        style=discord.TextStyle.paragraph,
-        required=True,
-        max_length=1000
-    )
+    motivazione = discord.ui.TextInput(label="Motivazione", placeholder="Scrivi perché vuoi lo staff in game...", style=discord.TextStyle.paragraph, required=True, max_length=1000)
 
     async def on_submit(self, interaction: discord.Interaction):
-        canale = interaction.client.get_channel(CANALE_NOTIFICHE_ID)
-        if canale is None:
-            canale = await interaction.client.fetch_channel(CANALE_NOTIFICHE_ID)
-
-        embed = discord.Embed(
-            title="Richiesta Staff in Game",
-            description=f"{interaction.user.mention} **{interaction.user.name}** richiede lo staff in game!\n\n**Motivazione:**\n{self.motivazione.value}",
-            color=discord.Color.gold()
-        )
+        canale = interaction.client.get_channel(CANALE_NOTIFICHE_ID) or await interaction.client.fetch_channel(CANALE_NOTIFICHE_ID)
+        embed = discord.Embed(title="Richiesta Staff in Game", description=f"{interaction.user.mention} **{interaction.user.name}** richiede lo staff in game!\n\n**Motivazione:**\n{self.motivazione.value}", color=discord.Color.gold())
         embed.set_thumbnail(url=interaction.user.display_avatar.url)
-
         await canale.send(content=f"<@&{RUOLO_STAFF_ID}>", embed=embed)
         await interaction.response.send_message("✅ Richiesta staff inviata con successo!", ephemeral=True)
 
 # ==================================================
-# VIEW SSU - BOTTONI CODICE + RICHIESTA STAFF
+# VIEW SSU
 # ==================================================
 class SSUView(discord.ui.View):
     def __init__(self):
@@ -582,7 +567,7 @@ class SSUView(discord.ui.View):
         await interaction.response.send_modal(StaffModal())
 
 # ==================================================
-# VIEW SSD - BOTTONE RICHIEDI APERTURA
+# VIEW SSD
 # ==================================================
 class SSDView(discord.ui.View):
     def __init__(self):
@@ -590,17 +575,9 @@ class SSDView(discord.ui.View):
 
     @discord.ui.button(label="RICHIEDI APERTURA", style=discord.ButtonStyle.green, emoji="🟢", custom_id="ssd_apertura")
     async def richiedi_apertura(self, interaction: discord.Interaction, button: discord.ui.Button):
-        canale = interaction.client.get_channel(CANALE_NOTIFICHE_ID)
-        if canale is None:
-            canale = await interaction.client.fetch_channel(CANALE_NOTIFICHE_ID)
-
-        embed = discord.Embed(
-            title="Richiesta Apertura Server",
-            description=f"{interaction.user.mention} richiede apertura del server",
-            color=discord.Color.green()
-        )
+        canale = interaction.client.get_channel(CANALE_NOTIFICHE_ID) or await interaction.client.fetch_channel(CANALE_NOTIFICHE_ID)
+        embed = discord.Embed(title="Richiesta Apertura Server", description=f"{interaction.user.mention} richiede apertura del server", color=discord.Color.green())
         embed.set_thumbnail(url=interaction.user.display_avatar.url)
-
         await canale.send(content=f"<@&{RUOLO_STAFF_ID}>", embed=embed)
         await interaction.response.send_message("✅ Richiesta apertura inviata allo staff!", ephemeral=True)
 
@@ -609,56 +586,41 @@ class SSDView(discord.ui.View):
 # ==================================================
 @bot.tree.command(name="ssu", description="Apri la sessione Emilia Roleplay")
 async def ssu(interaction: discord.Interaction):
-    embed_img = discord.Embed(color=discord.Color.green())
-    embed_img.set_image(url=IMG_SSU)
-
     embed = discord.Embed(
         title="Emilia Roleplay 🎁❤️",
         description=(
             "<:Simbolo_Staff:1580569596317147186> ***Giocatori***: N/A\n\n"
             "<:Discord:1585964175472074795> ***Codice***: `sc1i0prx`\n\n"
             "<:Staff1:1581277719180607559> ***Status***: Online Con successo\n\n"
-            "<a:SE_roles:1573040449940361234> ***Nota***: La Sessione e online potrete entrare tranquillamente, Entrate numerosi in game\n\n"
+            "<:Verificato_o_Accettato:1580570354294726768> ***Nota***: La Sessione e online potrete entrare tranquillamente, Entrate numerosi in game\n\n"
             "***Ping***: @everyone"
         ),
         color=discord.Color.green()
     )
-
-    await interaction.response.send_message(
-        content="@everyone",
-        embeds=[embed_img, embed],
-        view=SSUView(),
-        allowed_mentions=discord.AllowedMentions(everyone=True)
-    )
+    embed.set_image(url=IMG_SSU)
+    await interaction.response.send_message(content="@everyone", embed=embed, view=SSUView(), allowed_mentions=discord.AllowedMentions(everyone=True))
 
 # ==================================================
 # COMANDO /SSD
 # ==================================================
 @bot.tree.command(name="ssd", description="Chiudi la sessione Emilia Roleplay")
 async def ssd(interaction: discord.Interaction):
-    embed_img = discord.Embed(color=discord.Color.red())
-    embed_img.set_image(url=IMG_SSD)
-
     embed = discord.Embed(
         title="Emilia Roleplay 🎁❤️",
         description=(
             "<:Simbolo_Staff:1580569596317147186> ***Giocatori***: Chiuso\n\n"
             "<:Discord:1585964175472074795> ***Codice***: `sc1i0prx`\n\n"
             "<:Staff1:1581277719180607559> ***Status***: Offline Con successo\n\n"
-            "<a:SE_roles:1573040449940361234> ***Nota***: La Sessione e offline riposatevi e aspettate apertura dallo staff di Emilia RP\n\n"
+            "<:Verificato_o_Accettato:1580570354294726768> ***Nota***: La Sessione e offline riposatevi e aspettate apertura dallo staff di Emilia RP\n\n"
             "***Ping***: @everyone"
         ),
         color=discord.Color.red()
     )
+    embed.set_image(url=IMG_SSD)
+    await interaction.response.send_message(content="@everyone", embed=embed, view=SSDView(), allowed_mentions=discord.AllowedMentions(everyone=True))
 
-    await interaction.response.send_message(
-        content="@everyone",
-        embeds=[embed_img, embed],
-        view=SSDView(),
-        allowed_mentions=discord.AllowedMentions(everyone=True)
-    )
 # ==================================================
 # FINE
 # ==================================================
-    
+
 bot.run(TOKEN)
